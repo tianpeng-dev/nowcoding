@@ -546,7 +546,10 @@ describe('account page source boundaries', () => {
       fs.readFile(new URL('../app/account/devices/page.tsx', import.meta.url), 'utf8'),
     );
 
-    expect(source).toContain('Authorized devices');
+    expect(source).toContain("t('authorizedDevices')");
+    expect(source).toContain("t('manageDevice')");
+    expect(source).toContain('timeZone');
+    expect(source).toContain("t('revokeHelp')");
     expect(source).toContain('isNull(devices.revokedAt)');
     expect(source).not.toContain('accountApiRequest');
     expect(source).not.toContain('fetch(new URL');

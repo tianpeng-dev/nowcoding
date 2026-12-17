@@ -1,10 +1,10 @@
 import { devices, getDb } from '@nowcoding/cloud-db';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { Link } from '../../../i18n/navigation';
+import { Link, redirect } from '../../../i18n/navigation';
+import { resolveAppLocale } from '../../../i18n/routing';
 import {
   GITHUB_IDENTITY_COOKIE,
   getCurrentBrowserUserFromCookie,
@@ -16,21 +16,6 @@ import CloudNav from '../../components/cloud-nav';
 import SubmitButton from './submit-button';
 
 export const dynamic = 'force-dynamic';
-
-// 测试边界保留文案锚点：Authorized devices
-type DeviceRow = {
-  id: string;
-  name: string | null;
-  createdAt: Date | null;
-  updatedAt: Date | null;
-  confirmedAt: Date | null;
-  lastSeenAt: Date | null;
-  revokedAt: Date | null;
-  revokedReason: string | null;
-  hostname: string | null;
-  platform: string | null;
-  cliVersion: string | null;
-};
 
 type AccountDevicesPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -53,14 +38,14 @@ async function renameDevice(formData: FormData): Promise<void> {
   const id = formString(formData, 'id');
   const name = formString(formData, 'name');
 
-  if (!id || !name) {
-    redirect('/account/devices?status=invalid');
+  if (!id || !name || name.length > 80) {
+    return redirect({ href: '/account/devices?status=invalid', locale: await getLocale() });
   }
 
   const currentUser = await currentUserFromCookie();
 
   if (!currentUser) {
-    redirect('/account/devices?status=rename-failed');
+    return redirect({ href: '/account/devices?status=rename-failed', locale: await getLocale() });
   }
 
   const now = new Date();
@@ -92,11 +77,11 @@ async function renameDevice(formData: FormData): Promise<void> {
   });
 
   if (!updated) {
-    redirect('/account/devices?status=rename-failed');
+    return redirect({ href: '/account/devices?status=rename-failed', locale: await getLocale() });
   }
 
   revalidatePath('/account/devices');
-  redirect('/account/devices?status=renamed');
+  redirect({ href: '/account/devices?status=renamed', locale: await getLocale() });
 }
 
 async function revokeDevice(formData: FormData): Promise<void> {
@@ -105,13 +90,13 @@ async function revokeDevice(formData: FormData): Promise<void> {
   const id = formString(formData, 'id');
 
   if (!id) {
-    redirect('/account/devices?status=invalid');
+    return redirect({ href: '/account/devices?status=invalid', locale: await getLocale() });
   }
 
   const currentUser = await currentUserFromCookie();
 
   if (!currentUser) {
-    redirect('/account/devices?status=revoke-failed');
+    return redirect({ href: '/account/devices?status=revoke-failed', locale: await getLocale() });
   }
 
   const db = getDb();
@@ -152,22 +137,11 @@ async function revokeDevice(formData: FormData): Promise<void> {
   });
 
   if (!revoked) {
-    redirect('/account/devices?status=revoke-failed');
+    return redirect({ href: '/account/devices?status=revoke-failed', locale: await getLocale() });
   }
 
   revalidatePath('/account/devices');
-  redirect('/account/devices?status=revoked');
-}
-
-function formatDate(value: Date | null, emptyLabel: string): string {
-  if (!value) {
-    return emptyLabel;
-  }
-
-  return new Intl.DateTimeFormat('en', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(value);
+  redirect({ href: '/account/devices?status=revoked', locale: await getLocale() });
 }
 
 function statusMessage(
@@ -199,17 +173,13 @@ function statusMessage(
   return null;
 }
 
-async function loadDevices(userId: string): Promise<DeviceRow[]> {
+async function loadDevices(userId: string) {
   return getDb()
     .select({
       id: devices.id,
       name: devices.name,
       createdAt: devices.createdAt,
-      updatedAt: devices.updatedAt,
-      confirmedAt: devices.confirmedAt,
       lastSeenAt: devices.lastSeenAt,
-      revokedAt: devices.revokedAt,
-      revokedReason: devices.revokedReason,
       hostname: devices.hostname,
       platform: devices.platform,
       cliVersion: devices.cliVersion,
@@ -222,6 +192,8 @@ async function loadDevices(userId: string): Promise<DeviceRow[]> {
 
 export default async function AccountDevicesPage({ searchParams }: AccountDevicesPageProps) {
   const t = await getTranslations('account');
+  const locale = resolveAppLocale(await getLocale());
+  const back = locale === 'zh-CN' ? '/zh-CN/account/devices' : '/account/devices';
   const cookieStore = await cookies();
   const currentUser = await getCurrentBrowserUserReadOnlyFromCookie(
     cookieStore.get(GITHUB_IDENTITY_COOKIE)?.value,
@@ -230,12 +202,12 @@ export default async function AccountDevicesPage({ searchParams }: AccountDevice
   if (!currentUser) {
     return (
       <main className="shell account-layout">
-        <CloudNav active="account" note={t('devices')} signInReturnTo="/account/devices" />
+        <CloudNav active="account" note={t('devices')} signInReturnTo={back} />
         <header className="account-header">
           <p className="eyebrow">{t('account')}</p>
           <h1>{t('devices')}</h1>
           <p className="lead">{t('devicesSignInDescription')}</p>
-          <a className="button primary" href={githubSignInHref('/account/devices')}>
+          <a className="button primary" href={githubSignInHref(back)}>
             {t('signInWithGitHub')}
           </a>
         </header>
@@ -245,10 +217,18 @@ export default async function AccountDevicesPage({ searchParams }: AccountDevice
 
   const [devicesList, params] = await Promise.all([loadDevices(currentUser.user.id), searchParams]);
   const notice = statusMessage(params?.status, t);
+  const timeZone = currentUser.user.timezone || 'UTC';
+  const dates = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  });
+  const dateLabel = (value: Date | null) =>
+    value ? <time dateTime={value.toISOString()}>{dates.format(value)}</time> : t('never');
 
   return (
     <main className="shell account-layout">
-      <CloudNav active="account" note={t('devices')} signInReturnTo="/account/devices" />
+      <CloudNav active="account" note={t('devices')} signInReturnTo={back} />
 
       <header className="account-header">
         <div>
@@ -261,99 +241,70 @@ export default async function AccountDevicesPage({ searchParams }: AccountDevice
         </Link>
       </header>
 
-      {notice ? <p className="notice">{notice}</p> : null}
+      {notice ? <output className="notice">{notice}</output> : null}
 
       <section className="table-shell" aria-label={t('authorizedDevices')}>
         {devicesList.length > 0 ? (
-          <div className="responsive-table">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t('device')}</th>
-                  <th scope="col">{t('status')}</th>
-                  <th scope="col">{t('lastSeen')}</th>
-                  <th scope="col">{t('created')}</th>
-                  <th scope="col">{t('actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {devicesList.map((device) => {
-                  const revoked = Boolean(device.revokedAt);
-                  const deviceName = device.name ?? t('nowcodingCli');
-                  const meta = [
-                    device.hostname,
-                    device.platform,
-                    device.cliVersion ? `CLI ${device.cliVersion}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' / ');
-
-                  return (
-                    <tr key={device.id}>
-                      <td data-label={t('device')}>
-                        <strong>{deviceName}</strong>
-                        <span>{meta || t('noDeviceDetails')}</span>
-                      </td>
-                      <td data-label={t('status')}>
-                        <span className={`status-badge ${revoked ? 'revoked' : 'active'}`}>
-                          {revoked ? t('revoked') : t('active')}
-                        </span>
-                        {revoked && device.revokedReason ? (
-                          <span>{device.revokedReason}</span>
-                        ) : null}
-                      </td>
-                      <td data-label={t('lastSeen')}>
-                        {formatDate(device.lastSeenAt, t('never'))}
-                      </td>
-                      <td data-label={t('created')}>{formatDate(device.createdAt, t('never'))}</td>
-                      <td data-label={t('actions')}>
-                        <div className="device-actions">
-                          <form action={renameDevice} className="inline-form">
-                            <input name="id" type="hidden" value={device.id} />
-                            <label className="sr-only" htmlFor={`name-${device.id}`}>
-                              {t('deviceName')}
-                            </label>
-                            <input
-                              defaultValue={deviceName}
-                              disabled={revoked}
-                              id={`name-${device.id}`}
-                              maxLength={80}
-                              name="name"
-                              required
-                            />
-                            <SubmitButton
-                              className="button secondary"
-                              disabled={revoked}
-                              pendingLabel={t('saving')}
-                            >
-                              {t('rename')}
-                            </SubmitButton>
-                          </form>
-                          <form action={revokeDevice}>
-                            <input name="id" type="hidden" value={device.id} />
-                            <SubmitButton
-                              className="danger-button"
-                              disabled={revoked}
-                              pendingLabel={t('revoking')}
-                            >
-                              {t('revoke')}
-                            </SubmitButton>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="devices">
+            <p className="help">{t('deviceZone', { timeZone })}</p>
+            {devicesList.map((device) => {
+              const name = device.name || t('nowcodingCli');
+              const meta = [
+                device.hostname,
+                device.platform,
+                device.cliVersion && `CLI ${device.cliVersion}`,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <details className="linked-device" key={device.id}>
+                  <summary>
+                    <span className="device-name">
+                      <strong>{name}</strong>
+                      {meta ? <small>{meta}</small> : null}
+                    </span>
+                    <span className="device-time">
+                      <small>{t('lastSeen')}</small>
+                      {dateLabel(device.lastSeenAt)}
+                    </span>
+                    <span className="device-time">
+                      <small>{t('created')}</small>
+                      {dateLabel(device.createdAt)}
+                    </span>
+                    <span className="device-manage">
+                      {t('manageDevice')} <span aria-hidden="true">＋</span>
+                    </span>
+                  </summary>
+                  <div className="device-tools">
+                    <form action={renameDevice}>
+                      <input name="id" type="hidden" value={device.id} />
+                      <label className="field">
+                        <span>{t('deviceName')}</span>
+                        <input defaultValue={name} maxLength={80} name="name" required />
+                      </label>
+                      <SubmitButton className="button secondary" pendingLabel={t('saving')}>
+                        {t('rename')}
+                      </SubmitButton>
+                    </form>
+                    <form action={revokeDevice}>
+                      <input name="id" type="hidden" value={device.id} />
+                      <p className="help">{t('revokeHelp')}</p>
+                      <SubmitButton className="danger-button" pendingLabel={t('revoking')}>
+                        {t('revoke')}
+                      </SubmitButton>
+                    </form>
+                  </div>
+                </details>
+              );
+            })}
           </div>
         ) : (
           <div className="empty-state">
             <h2>{t('noDevicesConnected')}</h2>
             <p>{t('noDevicesDescription')}</p>
-            <a className="button primary" href="/login/device">
-              {t('confirmCliDevice')}
-            </a>
+            <Link className="button primary" href="/onboarding">
+              {t('addDevice')}
+            </Link>
           </div>
         )}
       </section>
