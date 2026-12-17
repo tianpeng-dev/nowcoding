@@ -2,7 +2,7 @@
 
 [在 Magpie 中安装](https://usemagpie.ai/p/magpie-nowcoding) · [卡片样式](https://nowcoding.cc/zh-CN/cards) · [官方仓库](https://github.com/tianpeng-dev/nowcoding)
 
-把你最近的 AI 编程活动变成一张 GitHub 名片。首次打开只需选择允许读取的工具，不用注册账号。
+把你最近的 AI 编程活动变成一张 GitHub 名片。在 Magpie「插件 → 发现」搜索 `nowcoding`，安装 **NowCoding**（`magpie-nowcoding`）。本机预览无需账号。
 
 1. 在 Magpie 侧栏打开 **NowCoding**，选择工具并预览。用量按自然日统计，费用只估算有价格的部分。
 2. 在「我的卡片」选择样式，决定公开时连接 GitHub 并确认同步。默认不加入排行榜。

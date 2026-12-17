@@ -1,5 +1,11 @@
 # Changelog
 
+## Magpie 0.2.1
+
+- Start the local service even when Magpie briefly runs two plugin hosts during installation.
+- Preview selected tools and connect a self-hosted server inside Magpie's sandboxed web panel.
+- Keep the publishing status stable while switching styles and support copying in embedded browsers.
+
 ## NowCoding cards and Magpie 0.2.0
 
 - Preview selected tools locally, connect a device, and explicitly confirm the first sync. Share a verified public card or keep everything local.

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { type IncomingMessage, createServer } from 'node:http';
 import { version } from '../package.json';
 import { createActions } from './actions';
+import { startForMagpie } from './hosting';
 
 const health = `magpie-nowcoding/${version}`;
 
@@ -99,13 +100,7 @@ export default {
   id: 'magpie-nowcoding',
   async server(_input: unknown, options: { port?: number } = {}) {
     const port = options.port ?? 37481;
-    listening ??= start(port).catch(async (error) => {
-      if (error.code === 'EADDRINUSE') {
-        const response = await fetch(`http://127.0.0.1:${port}/health`, {
-          signal: AbortSignal.timeout(1500),
-        });
-        if ((await response.text()) === health) return;
-      }
+    listening ??= startForMagpie(port, health, start).catch((error) => {
       listening = undefined;
       throw error;
     });

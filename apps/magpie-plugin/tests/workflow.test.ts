@@ -249,6 +249,12 @@ describe('Magpie release flow', () => {
       expect(html).toContain('预览我的卡片');
       expect(html).toContain('复制 GitHub 代码');
       const script = await readFile(new URL('../ui/app.js', import.meta.url), 'utf8');
+      // The Magpie frame is sandboxed with allow-scripts, without allow-forms.
+      expect(html).not.toContain('type="submit"');
+      for (const id of ['save-sources', 'connect-server']) {
+        expect(html).toMatch(new RegExp(`<button(?=[^>]*id="${id}")(?=[^>]*type="button")`));
+        expect(script).toContain(`on('${id}',`);
+      }
       for (const [, id] of script.matchAll(/(?:el|on)\(['"]([\w-]+)['"]/g)) {
         expect(html).toContain(`id="${id}"`);
       }

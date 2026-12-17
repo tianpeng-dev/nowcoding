@@ -14,7 +14,7 @@
 
 ### Magpie
 
-1. 在 Magpie 0.1.4079 或更高版本中打开 [NowCoding 安装页](https://usemagpie.ai/p/magpie-nowcoding)，也可以使用下方命令。
+1. 在 Magpie 0.1.4079 或更高版本中，进入「插件 → 发现」，搜索 `nowcoding`，安装 **NowCoding**（`magpie-nowcoding`）。也可用[直达链接](https://usemagpie.ai/p/magpie-nowcoding)或下方命令安装。
 2. 在侧栏打开 **NowCoding**，选择允许读取的工具，先在本机预览卡片。无需账号。
 3. 在「我的卡片」选择样式。决定公开时，用 GitHub 连接设备，确认同步，再复制 README 代码。加入排行榜需要单独选择。
 

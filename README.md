@@ -14,7 +14,7 @@ The preview uses sample data. [View the live SVG](https://nowcoding.cc/u/tianpen
 
 ### Magpie
 
-1. Open the [NowCoding listing](https://usemagpie.ai/p/magpie-nowcoding) in Magpie 0.1.4079 or later, or use the command below.
+1. In Magpie 0.1.4079 or later, go to **Plugins → Discover**, search for `nowcoding`, and install **NowCoding** (`magpie-nowcoding`). You can also use the [direct link](https://usemagpie.ai/p/magpie-nowcoding) or the command below.
 2. Open **NowCoding** in the sidebar. Choose which tools it can read and preview your card locally without an account.
 3. Pick a style in **My card** (我的卡片). When ready, connect with GitHub, confirm the sync, and copy the README snippet. Joining the leaderboard is optional.
 

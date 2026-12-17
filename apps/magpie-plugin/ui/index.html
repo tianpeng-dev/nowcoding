@@ -34,14 +34,14 @@
         <p class="eyebrow" id="setup-tag">仅在本机</p>
         <h1 id="setup-title">选择你的编程工具</h1>
         <p class="lead">只读取你勾选的工具。先在本机预览名片，确认同步前不会上传用量。</p>
-        <form id="source-form">
+        <div id="source-form">
           <fieldset id="choices" aria-label="常用工具"></fieldset>
           <details id="other-tools"><summary>其他工具</summary><fieldset id="others" aria-label="其他工具"></fieldset></details>
           <div class="row">
-            <button type="submit" class="button primary" id="save-sources">预览我的卡片 →</button>
+            <button type="button" class="button primary" id="save-sources">预览我的卡片 →</button>
             <button type="button" class="button" id="cancel-edit" hidden>取消</button>
           </div>
-        </form>
+        </div>
         <p class="help">无需账号。提示词、回复和代码始终留在本机。</p>
         <section id="advanced" hidden>
           <h2>设备与同步</h2>
@@ -57,7 +57,7 @@
               <label>服务地址<input type="url" name="endpoint" placeholder="https://example.com" required/></label>
               <label>上传令牌<input type="password" name="token" autocomplete="off" required/></label>
               <p class="help">连接后会替换这台电脑上 NowCoding CLI 与插件共用的同步目标。</p>
-              <button class="button" type="submit">验证并连接</button>
+              <button class="button" type="button" id="connect-server">验证并连接</button>
             </form>
           </details>
         </section>
@@ -118,7 +118,7 @@
             </div>
           </div>
         </div>
-        <label id="manual-copy" hidden>请选中后手动复制<textarea rows="3" id="manual-text" readonly></textarea></label>
+        <label id="manual-copy" hidden>手动复制<textarea rows="3" id="manual-text" readonly></textarea></label>
         <p class="help" id="sources-line"></p>
       </section>
 

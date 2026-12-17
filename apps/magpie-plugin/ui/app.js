@@ -62,7 +62,7 @@ function failure(error, retry) {
 function on(id, fn, event = 'click') {
   el(id).addEventListener(event, async (e) => {
     if (event !== 'change') e.preventDefault();
-    const control = e.submitter ?? e.currentTarget;
+    const control = e.currentTarget;
     control.disabled = true;
     const retry = id === 'retry' ? retryAction : fn;
     try {
@@ -70,7 +70,8 @@ function on(id, fn, event = 'click') {
     } catch (error) {
       failure(error, retry);
     } finally {
-      control.disabled = id === 'sync' && !!view?.errors?.length;
+      if (id === 'sync') updateSyncButton();
+      else control.disabled = false;
     }
   });
 }
@@ -193,7 +194,10 @@ function drawCard() {
   const local = view.cards.find((item) => item.id === style) ?? view.cards[0];
   const paused = account?.paused === true;
   const shared = published?.available === true && !paused;
-  const noteOnly = shared && state.device?.mode === 'cloud' && !account?.hasUsage;
+  // The account decides what is public. Fetching a different style must not
+  // turn an existing profile back into a first-publish prompt.
+  const isPublic = state.device?.mode === 'cloud' ? account?.hasPublicProfile : shared;
+  const noteOnly = isPublic && state.device?.mode === 'cloud' && !account.hasUsage;
   el('preview').src = shared ? published.src : local.src;
   el('preview-label').textContent = shared ? '公开名片' : '本机预览';
   el('now').textContent = shared
@@ -246,7 +250,7 @@ function drawCard() {
   el('waiting').hidden = !state.pendingLogin;
   el('connection').hidden = !state.device || state.pendingLogin || verifying;
   el('privacy').hidden = state.device?.mode !== 'cloud';
-  el('publish-title').hidden = shared || paused;
+  el('publish-title').hidden = isPublic || paused;
   const offline = state.device?.mode === 'cloud' && !account;
   el('disclosure').textContent = offline
     ? '连接后可确认同步内容。'
@@ -254,7 +258,7 @@ function drawCard() {
       ? '当前仅同步到账号，名片保持暂停。'
       : noteOnly
         ? '当前只公开了近况。确认同步后，名片会加入所选工具的编程活动。'
-        : shared
+        : isPublic
           ? `本次同步来源 · ${sourceList()}`
           : `将同步 ${sourceList()} 的汇总用量和经哈希处理的会话统计。公开页展示编程节奏、活跃状态和工具，提示词、回复和代码留在本机。`;
   el('sync').hidden = offline;
@@ -262,12 +266,11 @@ function drawCard() {
     ? '仅同步记录'
     : noteOnly
       ? '同步并公开用量'
-      : shared
+      : isPublic
         ? '立即同步'
         : '同步并公开名片';
-  el('sync').classList.toggle('primary', !shared && !paused);
-  el('sync').disabled =
-    syncing || view.errors.length > 0 || (state.device?.mode === 'cloud' && !account);
+  el('sync').classList.toggle('primary', !isPublic && !paused);
+  updateSyncButton();
   el('sync-time').textContent = state.lastSync
     ? `上次同步 · ${dateTime(state.lastSync, week.timezone)} · ${week.timezone}`
     : '本机尚未同步';
@@ -275,6 +278,10 @@ function drawCard() {
   el('automatic').checked = !!state.autoSync;
   el('sources-line').textContent =
     `${sourceList()} · ${week.timezone} · 本机刷新于 ${dateTime(week.asOf, week.timezone)}`;
+}
+function updateSyncButton() {
+  el('sync').disabled =
+    updating || syncing || !!view?.errors?.length || (state?.device?.mode === 'cloud' && !account);
 }
 async function readPublished() {
   const request = ++revision;
@@ -296,6 +303,7 @@ async function readPublished() {
 async function refresh(quiet = false) {
   if (updating) return;
   updating = true;
+  updateSyncButton();
   try {
     const next = await call('state');
     ++revision;
@@ -369,6 +377,7 @@ async function refresh(quiet = false) {
     if (state.autoSync && !autoTimer && !account?.paused) startAutomatic();
   } finally {
     updating = false;
+    updateSyncButton();
   }
 }
 
@@ -407,8 +416,7 @@ async function sync(automatic = false) {
       );
   } finally {
     syncing = false;
-    if (view)
-      el('sync').disabled = !!view.errors.length || (state.device?.mode === 'cloud' && !account);
+    updateSyncButton();
   }
 }
 
@@ -422,7 +430,7 @@ async function poll() {
       if (id !== pollId) return;
       if (!result.pending) {
         await refresh();
-        status('已连接设备。确认同步后，所选工具的用量才会上传。');
+        if (el('retry').hidden) status('已连接设备。确认同步后，所选工具的用量才会上传。');
         return;
       }
     } catch (error) {
@@ -447,30 +455,43 @@ async function copy(value) {
   if (!value) return;
   try {
     await navigator.clipboard.writeText(value);
-    el('manual-copy').hidden = true;
-    status('已复制。');
   } catch {
+    // The sandboxed Magpie web panel can copy a user-selected value even
+    // when the async Clipboard API is unavailable. Keep it selected on failure.
+    const field = el('manual-text');
     el('manual-copy').hidden = false;
-    el('manual-text').value = value;
-    el('manual-text').select();
-    status('请使用系统快捷键复制已选中的内容。');
-  }
-}
-on(
-  'source-form',
-  async () => {
-    const choices = selected();
-    if (!choices.length && !state.sources.length) {
-      status('请先选择至少一个工具。');
+    field.value = value;
+    field.focus({ preventScroll: true });
+    field.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      // Some webviews only support the system copy shortcut.
+    }
+    if (!copied) {
+      field.scrollIntoView({ block: 'nearest' });
+      status('请使用系统快捷键复制已选中的内容。');
       return;
     }
-    await call('sources', choices);
-    pollId++;
-    published = null;
-    await refresh();
-  },
-  'submit',
-);
+  }
+  el('manual-copy').hidden = true;
+  el('manual-text').value = '';
+  status('已复制。');
+}
+// Magpie embeds the page with allow-scripts only. A native submit can be
+// blocked by the sandbox before the form's submit event ever fires.
+on('save-sources', async () => {
+  const choices = selected();
+  if (!choices.length && !state.sources.length) {
+    status('请先选择至少一个工具。');
+    return;
+  }
+  await call('sources', choices);
+  pollId++;
+  published = null;
+  await refresh();
+});
 on('cancel-edit', () => show('card'));
 on('refresh', () => refresh());
 on('retry', async () => {
@@ -514,16 +535,19 @@ on(
 );
 on('copy', () => copy(published?.markdown));
 on('copy-link', () => copy(published?.profile));
-on(
-  'self-host',
-  async () => {
-    const input = Object.fromEntries(new FormData(el('self-host')));
-    await call('self-host', input);
-    el('self-host').reset();
-    await refresh();
-  },
-  'submit',
-);
+on('connect-server', async () => {
+  const form = el('self-host');
+  if (!form.reportValidity()) return;
+  await call('self-host', Object.fromEntries(new FormData(form)));
+  form.reset();
+  await refresh();
+});
+el('self-host').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.isComposing && event.target instanceof HTMLInputElement) {
+    event.preventDefault();
+    el('connect-server').click();
+  }
+});
 for (const button of document.querySelectorAll('[data-open]')) {
   button.onclick = () =>
     call('open', { target: button.dataset.open, style }).catch((error) => failure(error));
