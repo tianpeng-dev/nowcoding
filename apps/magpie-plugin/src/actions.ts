@@ -24,6 +24,10 @@ import { z } from 'zod';
 import { localPreview, publishedCard } from './preview';
 
 const preferences = path.join(CONFIG_DIR, 'magpie.json');
+// A public note is enough to show a profile. Never infer consent to sync usage from it.
+function hasPublicProfile(settings?: ServerSettings | null) {
+  return !!settings && !settings.paused && !!(settings.hasUsage || settings.nowText?.trim());
+}
 const selection = z
   .array(z.string().refine((s) => availableSources.some((item) => item.source === s)))
   .max(availableSources.length);
@@ -103,8 +107,8 @@ export function createActions() {
         if (!config || config.mode !== 'cloud') return null;
         const result = await fetchServerSettings(config);
         connected = result ? { device, settings: result } : null;
-        if (result?.paused) autoKey = null;
-        return result;
+        if (result?.paused || !result?.hasUsage) autoKey = null;
+        return result && { ...result, hasPublicProfile: hasPublicProfile(result) };
       }
       case 'auto-sync': {
         if (
@@ -120,7 +124,7 @@ export function createActions() {
       case 'preview':
         return localPreview(sources, config?.cloud.username, settings, usageCache);
       case 'published': {
-        if (!profile || settings?.paused || (config?.mode === 'cloud' && !settings?.hasUsage))
+        if (!profile || (config?.mode === 'cloud' && !hasPublicProfile(settings)))
           return { available: false };
         return publishedCard(profile, body);
       }

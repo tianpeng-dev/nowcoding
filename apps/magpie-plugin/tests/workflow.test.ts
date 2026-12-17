@@ -111,11 +111,35 @@ function service() {
 }
 
 describe('Magpie release flow', () => {
+  it('shares a note without treating it as permission to publish local usage', async () => {
+    const { createActions } = await import('../src/actions');
+    const action = createActions();
+    const { prefs, uploads } = service();
+    await action('sources', ['codex']);
+    await action('login', { arena: false });
+    await action('poll', null);
+    await action('poll', null);
+    expect(await action('connection', null)).toMatchObject({
+      hasUsage: false,
+      hasPublicProfile: true,
+    });
+    expect(await action('published', 'paper')).toMatchObject({ available: true });
+    await expect(action('auto-sync', true)).rejects.toThrow();
+    expect(uploads()).toBe(0);
+    prefs.paused = true;
+    expect(await action('connection', null)).toMatchObject({ hasPublicProfile: false });
+    expect(await action('published', 'paper')).toEqual({ available: false });
+    prefs.paused = false;
+    prefs.nowText = '';
+    expect(await action('connection', null)).toMatchObject({ hasPublicProfile: false });
+    expect(await action('published', 'paper')).toEqual({ available: false });
+  });
   it('starts local-only, connects without uploading, and copies only a published SVG', async () => {
     const { createActions } = await import('../src/actions');
     const action = createActions();
     await sample();
     const { prefs, mock, token, uploads } = service();
+    prefs.nowText = '';
     expect(await action('state', null)).toMatchObject({
       sources: [],
       profile: null,

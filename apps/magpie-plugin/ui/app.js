@@ -193,6 +193,7 @@ function drawCard() {
   const local = view.cards.find((item) => item.id === style) ?? view.cards[0];
   const paused = account?.paused === true;
   const shared = published?.available === true && !paused;
+  const noteOnly = shared && state.device?.mode === 'cloud' && !account?.hasUsage;
   el('preview').src = shared ? published.src : local.src;
   el('preview-label').textContent = shared ? '公开名片' : '本机预览';
   el('now').textContent = shared
@@ -202,9 +203,11 @@ function drawCard() {
       : week.activeDays
         ? `近七天活跃 ${week.activeDays} 天`
         : '我的编程名片';
+  el('open-profile').hidden = !shared;
+  el('last-active').hidden = shared;
   el('last-active').textContent = week.lastActiveAt
     ? `本机最近活跃 · ${dateTime(week.lastActiveAt, week.timezone)}`
-    : '还没有读取到活动';
+    : '本机尚未读取到活动';
   el('styles').replaceChildren(
     ...view.cards.map((item) => {
       const button = document.createElement('button');
@@ -226,7 +229,7 @@ function drawCard() {
     }),
   );
   el('preview-caption').textContent = shared
-    ? '公开名片包含已同步的设备。点击嵌入的卡片会打开 NowCoding 官方仓库。'
+    ? '这是访客看到的名片。点击 GitHub 上的卡片会打开 NowCoding 官方仓库。'
     : !week.activeDays
       ? '最近七天没有活动。请检查工具选择，或在本机用量中查看更长周期。'
       : state.device
@@ -249,18 +252,26 @@ function drawCard() {
     ? '连接后可确认同步内容。'
     : paused
       ? '当前仅同步到账号，名片保持暂停。'
-      : shared
-        ? `本次同步来源 · ${sourceList()}`
-        : `将同步 ${sourceList()} 的汇总用量和经哈希处理的会话统计。公开页展示编程节奏、活跃状态和工具，提示词、回复和代码留在本机。`;
+      : noteOnly
+        ? '当前只公开了近况。确认同步后，名片会加入所选工具的编程活动。'
+        : shared
+          ? `本次同步来源 · ${sourceList()}`
+          : `将同步 ${sourceList()} 的汇总用量和经哈希处理的会话统计。公开页展示编程节奏、活跃状态和工具，提示词、回复和代码留在本机。`;
   el('sync').hidden = offline;
-  el('sync').textContent = paused ? '仅同步记录' : shared ? '立即同步' : '同步并公开名片';
+  el('sync').textContent = paused
+    ? '仅同步记录'
+    : noteOnly
+      ? '同步并公开用量'
+      : shared
+        ? '立即同步'
+        : '同步并公开名片';
   el('sync').classList.toggle('primary', !shared && !paused);
   el('sync').disabled =
     syncing || view.errors.length > 0 || (state.device?.mode === 'cloud' && !account);
   el('sync-time').textContent = state.lastSync
-    ? `上次成功同步 · ${dateTime(state.lastSync, week.timezone)}`
+    ? `上次同步 · ${dateTime(state.lastSync, week.timezone)} · ${week.timezone}`
     : '本机尚未同步';
-  el('automatic-label').hidden = !shared;
+  el('automatic-label').hidden = !shared || noteOnly;
   el('automatic').checked = !!state.autoSync;
   el('sources-line').textContent =
     `${sourceList()} · ${week.timezone} · 本机刷新于 ${dateTime(week.asOf, week.timezone)}`;
@@ -271,7 +282,7 @@ async function readPublished() {
     verifying ||
     !state.profile ||
     account?.paused ||
-    (state.device?.mode === 'cloud' && !account?.hasUsage) ||
+    (state.device?.mode === 'cloud' && !account?.hasPublicProfile) ||
     (state.device?.mode === 'self-hosted' && !state.lastSync)
   )
     return;
@@ -321,8 +332,8 @@ async function refresh(quiet = false) {
       const result = await connection;
       verifying = false;
       account = result.value;
-      if (account?.paused || result.error || !account?.hasUsage) published = null;
-      if (account?.paused || result.error) state.autoSync = false;
+      if (!account?.hasPublicProfile) published = null;
+      if (account?.paused || !account?.hasUsage) state.autoSync = false;
       if (result.error) {
         drawCard();
         failure(result.error, refresh);
@@ -390,8 +401,8 @@ async function sync(automatic = false) {
       status(
         result.buckets || result.sessions
           ? `同步成功 · ${result.buckets} 个用量时段，${result.sessions} 个会话`
-          : !published?.available && !view.activity['30d'].activeDays
-            ? '未发现可同步的活动，请检查所选工具。'
+          : !view.activity['30d'].lastActiveAt
+            ? '本机未读取到活动，本次没有上传用量。请检查所选工具。'
             : '已是最新，没有重复上传。',
       );
   } finally {

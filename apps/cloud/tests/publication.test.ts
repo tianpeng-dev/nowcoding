@@ -88,6 +88,11 @@ it('publishes only after sync and independently handles live status, pause, mode
     paused: false,
     timezone: 'Asia/Shanghai',
   });
+  expect((await write({ nowText: '在做离线搜索' })).status).toBe(200);
+  expect(await renderProfileCard('demo', null)).toContain('在做离线搜索');
+  expect(await (await settings()).json()).toMatchObject({ hasUsage: false });
+  expect((await write({ nowText: '' })).status).toBe(200);
+  expect(await getPublicProfileUser('demo')).toBeNull();
   const bucket = (bucketStart: string, totalTokens: number) => ({
     source: 'codex',
     model: 'gpt-5',
