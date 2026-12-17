@@ -1,6 +1,9 @@
 import type { MessageRecord } from '@nowcoding/core';
 
+import type { UsageFileCache } from './usage-file-cache';
+
 export interface ParserContext {
+  usageCache?: UsageFileCache;
   homeDir: string;
   hostname: string;
   // P1-1: per-file mtime/size cache for incremental sync.

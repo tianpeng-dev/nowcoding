@@ -6,7 +6,7 @@ describe('account settings helpers', () => {
     expect(DEFAULT_ACCOUNT_SETTINGS).toEqual({
       uploadProject: false,
       uploadHostname: false,
-      showCost: true,
+      showCost: false,
       showLive: true,
     });
   });

@@ -1,13 +1,10 @@
 # Contributing to NowCoding
 
-Thanks for helping improve NowCoding. This repository is the open-source
-self-hosted project: CLI collection, parsers, daemon, shared protocol code, and
-the single-tenant web app.
+Thanks for helping improve NowCoding. This repository contains the CLI,
+Magpie plugin, Cloud service, self-hosted app, and their shared packages.
 
 ## Project Boundaries
 
-- Keep official Cloud, Arena, anti-abuse operations, billing, and admin-only
-  code out of this repository.
 - Do not commit real user usage data, local AI tool logs, prompt text, database
   dumps, device tokens, API tokens, OAuth secrets, or production environment
   values.
@@ -41,6 +38,9 @@ pnpm --filter @nowcoding/web build
 
 Parser changes should include fixtures and update `docs/parsers.md` when
 coverage or support status changes.
+
+Follow the [card style submission guide](docs/card-templates.md) to submit an
+SVG template for review and publication in the style store.
 
 ## Pull Request Guidelines
 

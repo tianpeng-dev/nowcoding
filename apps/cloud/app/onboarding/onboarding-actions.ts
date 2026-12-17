@@ -1,37 +1,25 @@
 'use server';
 
+import { resolveStyle } from '@nowcoding/badge/card';
 import { getDb } from '@nowcoding/cloud-db';
+import type { Route } from 'next';
+import { getLocale } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { joinArenaForUser, leaveArenaForUser } from '../../lib/arena-consent';
-import { GITHUB_IDENTITY_COOKIE, getCurrentBrowserUserFromCookie } from '../../lib/browser-session';
+import { currentBrowserAccount } from '../../lib/browser-session';
 
-async function requireCurrentBrowserUser() {
-  const cookieStore = await cookies();
-  const currentUser = await getCurrentBrowserUserFromCookie(
-    cookieStore.get(GITHUB_IDENTITY_COOKIE)?.value,
-  );
-
-  if (!currentUser) {
-    redirect('/onboarding?status=sign-in-required');
-  }
-
-  return currentUser;
-}
-
-export async function joinArenaFromOnboarding(): Promise<void> {
-  const currentUser = await requireCurrentBrowserUser();
-
-  await joinArenaForUser(getDb(), currentUser.user.id);
+async function updateArena(form: FormData, joined: boolean) {
+  const [current, locale] = await Promise.all([currentBrowserAccount(), getLocale()]);
+  const back = `${locale === 'zh-CN' ? '/zh-CN' : ''}/onboarding?style=${resolveStyle(form.get('style'))}`;
+  if (!current) redirect(`${back}&status=sign-in-required` as Route);
+  await (joined ? joinArenaForUser : leaveArenaForUser)(getDb(), current.user.id);
   revalidatePath('/onboarding');
-  redirect('/onboarding?status=arena-joined');
+  redirect(`${back}&status=${joined ? 'arena-joined' : 'arena-left'}` as Route);
 }
-
-export async function leaveArenaFromOnboarding(): Promise<void> {
-  const currentUser = await requireCurrentBrowserUser();
-
-  await leaveArenaForUser(getDb(), currentUser.user.id);
-  revalidatePath('/onboarding');
-  redirect('/onboarding?status=arena-left');
+export async function joinArenaFromOnboarding(form: FormData) {
+  await updateArena(form, true);
+}
+export async function leaveArenaFromOnboarding(form: FormData) {
+  await updateArena(form, false);
 }

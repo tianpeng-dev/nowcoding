@@ -19,6 +19,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
   const stats = await getProfileStats(user, request.nextUrl.searchParams.get('period'));
 
   return NextResponse.json(stats, {
-    headers: { 'Cache-Control': 'public, max-age=60' },
+    headers: { 'Cache-Control': 'no-store' },
   });
 }

@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { hostname } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { localActivity } from '@nowcoding/collector/activity';
-import { fetchServerSettings } from '@nowcoding/collector/api';
+import { PROJECT_REPOSITORY, cardLinks } from '@nowcoding/badge';
+import { resolveStyle } from '@nowcoding/badge/card';
+import { activityPeriods, localActivity } from '@nowcoding/collector/activity';
+import { type ServerSettings, fetchServerSettings } from '@nowcoding/collector/api';
 import { availableSources } from '@nowcoding/collector/collect';
 import {
   CONFIG_DIR,
@@ -15,10 +16,12 @@ import {
   writePrivateJson,
 } from '@nowcoding/collector/config';
 import { beginLogin, pollLogin } from '@nowcoding/collector/device';
-import { synchronize, withDeviceLock } from '@nowcoding/collector/sync';
+import { syncTarget, synchronize, withDeviceLock } from '@nowcoding/collector/sync';
 import { isApiToken } from '@nowcoding/collector/token';
 import { CLOUD_DEFAULT_ENDPOINT } from '@nowcoding/core/cloud';
+import { UsageFileCache } from '@nowcoding/parsers';
 import { z } from 'zod';
+import { localPreview, publishedCard } from './preview';
 
 const preferences = path.join(CONFIG_DIR, 'magpie.json');
 const selection = z
@@ -58,6 +61,9 @@ async function openUrl(value: string) {
 }
 
 export function createActions() {
+  const usageCache = new UsageFileCache();
+  let connected: { device: string; settings: ServerSettings } | null = null;
+  let autoKey: string | null = null;
   let login: { pollToken: string; sources: string[]; expires: number } | undefined;
   return async (action: string, body: unknown) => {
     const config = await loadConfig();
@@ -70,6 +76,10 @@ export function createActions() {
           ? `${base}/u/${encodeURIComponent(config.cloud.username)}`
           : null
         : base);
+    const device = config ? syncTarget(config) : '';
+    if (connected?.device !== device) connected = null;
+    const syncKey = JSON.stringify([device, sources]);
+    const settings = connected?.settings;
     switch (action) {
       case 'state': {
         const cache = await loadSyncCache();
@@ -83,26 +93,74 @@ export function createActions() {
             deviceId: config.cloud.deviceId,
           },
           profile,
-          lastSync: cache.lastSyncedAt,
-          lastError: cache.lastError,
+          lastSync: cache.lastSuccessTarget === device ? cache.lastSyncedAt : null,
+          lastError: cache.lastErrorTarget === device && !!cache.lastError,
+          autoSync: !!autoKey && autoKey === syncKey,
           pendingLogin: !!login && login.expires > Date.now(),
         };
+      }
+      case 'connection': {
+        if (!config || config.mode !== 'cloud') return null;
+        const result = await fetchServerSettings(config);
+        connected = result ? { device, settings: result } : null;
+        if (result?.paused) autoKey = null;
+        return result;
+      }
+      case 'auto-sync': {
+        if (
+          !config ||
+          !sources.length ||
+          settings?.paused ||
+          (config.mode === 'cloud' && !settings?.hasUsage)
+        )
+          throw new Error('请先选择工具并连接已公开的设备。');
+        autoKey = z.boolean().parse(body) ? syncKey : null;
+        return { enabled: !!autoKey };
+      }
+      case 'preview':
+        return localPreview(sources, config?.cloud.username, settings, usageCache);
+      case 'published': {
+        if (!profile || settings?.paused || (config?.mode === 'cloud' && !settings?.hasUsage))
+          return { available: false };
+        return publishedCard(profile, body);
       }
       case 'sources': {
         const selected = [...new Set(selection.parse(body))];
         await withDeviceLock(async () => {
           const current = await loadConfig();
           await writePrivateJson(preferences, selected);
-          if (current?.selectedSources) await saveConfig({ ...current, selectedSources: selected });
+          if (current) await saveConfig({ ...current, selectedSources: selected });
         });
+        autoKey = null;
+        login = undefined;
+        usageCache.clear();
         return { sources: selected };
       }
       case 'activity':
-        return localActivity(sources);
+        return localActivity(
+          sources,
+          z
+            .enum(activityPeriods)
+            .optional()
+            .parse(body ?? undefined),
+          new Date(),
+          settings?.timezone,
+        );
       case 'sync': {
         if (!sources.length) throw new Error('请先选择编码工具。');
-        const result = await synchronize({ sources, strict: true });
-        return result;
+        const automatic = z.object({ automatic: z.boolean() }).nullish().parse(body)?.automatic;
+        if (automatic && (autoKey !== syncKey || settings?.paused))
+          throw new Error('自动同步已停止。');
+        if (!config || (login && login.expires > Date.now())) throw new Error('请先完成设备连接。');
+        if (config.mode === 'cloud' && !settings) throw new Error('请先刷新设备的公开设置。');
+        const result = await synchronize({
+          sources,
+          strict: true,
+          automatic,
+          expectedTarget: device,
+          usageCache,
+        });
+        return { buckets: result.buckets, sessions: result.sessions };
       }
       case 'self-host': {
         const { endpoint, token } = z
@@ -116,41 +174,80 @@ export function createActions() {
         });
         await fetchServerSettings(next);
         await withDeviceLock(() => saveConfig(next));
+        autoKey = null;
+        connected = null;
+        login = undefined;
         return { connected: true };
       }
       case 'login': {
         if (!sources.length) throw new Error('请先选择编码工具。');
         const { arena } = z.object({ arena: z.boolean() }).parse(body);
-        const started = await beginLogin(CLOUD_DEFAULT_ENDPOINT, hostname(), arena);
+        const started = await beginLogin(CLOUD_DEFAULT_ENDPOINT, 'NowCoding for Magpie', arena);
         if (new URL(started.verificationUrl).origin !== CLOUD_DEFAULT_ENDPOINT)
           throw new Error('Unexpected verification origin');
-        login = { pollToken: started.pollToken, sources, expires: Date.now() + 120000 };
-        await openUrl(started.verificationUrl);
+        const expires = Date.parse(started.expiresAt ?? '');
+        login = {
+          pollToken: started.pollToken,
+          sources,
+          expires: Number.isFinite(expires) ? expires : Date.now() + 600000,
+        };
+        autoKey = null;
+        try {
+          await openUrl(started.verificationUrl);
+        } catch {
+          login = undefined;
+          throw new Error('无法打开浏览器，请重试。');
+        }
         return { pending: true };
       }
+      case 'cancel-login':
+        login = undefined;
+        return { pending: false };
       case 'poll': {
         return withDeviceLock(async () => {
           if (!login || Date.now() >= login.expires)
             throw new Error('设备授权已过期，请重新登录。');
-          const next = await pollLogin(CLOUD_DEFAULT_ENDPOINT, login.pollToken, await loadConfig());
+          const pending = login;
+          const next = await pollLogin(
+            CLOUD_DEFAULT_ENDPOINT,
+            pending.pollToken,
+            await loadConfig(),
+          );
+          if (pending !== login) throw new Error('已取消设备授权。');
           if (!next) return { pending: true };
           if (new URL(next.endpoint).origin !== CLOUD_DEFAULT_ENDPOINT)
             throw new Error('Unexpected device endpoint');
-          await saveConfig({ ...next, selectedSources: login.sources });
+          await saveConfig({ ...next, selectedSources: pending.sources });
           login = undefined;
           return { pending: false };
         });
       }
       case 'open': {
-        const target = z.enum(['profile', 'settings', 'card', 'devices']).parse(body);
+        const payload = z
+          .object({
+            target: z.enum(['profile', 'settings', 'card', 'png', 'styles', 'devices', 'repo']),
+            style: z.string().optional(),
+          })
+          .parse(typeof body === 'string' ? { target: body } : body);
+        const style = resolveStyle(payload.style, settings?.cardStyle);
+        const target = payload.target;
+        if (target === 'repo') {
+          await openUrl(PROJECT_REPOSITORY);
+          return { opened: true };
+        }
+        if (target === 'styles') {
+          const url = new URL('/zh-CN/cards', CLOUD_DEFAULT_ENDPOINT);
+          if (config?.cloud.username) url.searchParams.set('user', config.cloud.username);
+          await openUrl(url.href);
+          return { opened: true };
+        }
         if (!base || !profile) throw new Error('请先连接设备。');
         if ((target === 'settings' || target === 'devices') && config?.mode !== 'cloud')
           throw new Error('需要 Cloud 账号。');
         const urls = {
-          profile,
-          card: `${profile}/card.svg`,
-          settings: `${base}/account/settings`,
-          devices: `${base}/account/devices`,
+          ...cardLinks(profile, style),
+          settings: `${base}/zh-CN/account/settings?style=${style}`,
+          devices: `${base}/zh-CN/account/devices`,
         };
         await openUrl(urls[target]);
         return { opened: true };

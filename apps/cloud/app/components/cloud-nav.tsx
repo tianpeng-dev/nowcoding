@@ -1,66 +1,55 @@
-import { getTranslations } from 'next-intl/server';
-import { cookies } from 'next/headers';
+import { PROJECT_REPOSITORY } from '@nowcoding/badge';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '../../i18n/navigation';
-import {
-  GITHUB_IDENTITY_COOKIE,
-  getCurrentBrowserUserReadOnlyFromCookie,
-  githubSignInHref,
-} from '../../lib/browser-session';
+import { currentBrowserAccount, githubSignInHref } from '../../lib/browser-session';
+import { Mark } from './brand';
 import LanguageToggle from './language-toggle';
 import ThemeToggle from './theme-toggle';
 
-type CloudNavProps = {
-  active?: 'account' | 'arena' | 'home';
+export default async function CloudNav({
+  active,
+  signInReturnTo = '/',
+  hideLogin = false,
+}: {
+  active?: 'account' | 'arena' | 'cards' | 'home';
   note?: string;
   signInReturnTo?: string;
-};
-
-export default async function CloudNav({ active, note, signInReturnTo = '/' }: CloudNavProps) {
-  const [cookieStore, t] = await Promise.all([cookies(), getTranslations('nav')]);
-  const currentUser = await getCurrentBrowserUserReadOnlyFromCookie(
-    cookieStore.get(GITHUB_IDENTITY_COOKIE)?.value,
-  );
-  const accountLabel =
-    currentUser?.user.username ??
-    currentUser?.user.githubLogin ??
-    currentUser?.identity.githubLogin;
-  const brandNote = note ?? t('brandNote');
-
+  hideLogin?: boolean;
+}) {
+  const [account, t, locale] = await Promise.all([
+    currentBrowserAccount(),
+    getTranslations('nav'),
+    getLocale(),
+  ]);
+  const back =
+    locale === 'zh-CN' ? `/zh-CN${signInReturnTo === '/' ? '' : signInReturnTo}` : signInReturnTo;
   return (
-    <nav className="nav nc-nav" aria-label={t('primaryNavigation')}>
-      <Link className="brand nc-brand" href="/">
-        <span className="brand-mark nc-mark">N</span>
-        <span>
-          <span className="brand-name">NowCoding Cloud</span>
-          <span className="brand-note">{brandNote}</span>
-        </span>
+    <nav className="nav" aria-label={t('primaryNavigation')}>
+      <Link className="brand" href="/">
+        <Mark />
+        NowCoding
       </Link>
-      <div className="nav-links nc-links">
-        <Link className={`nc-link ${active === 'home' ? 'on' : ''}`} href="/">
-          {t('home')}
+      <div className="nav-links">
+        <Link aria-current={active === 'cards' ? 'page' : undefined} href="/cards">
+          {t('cardStore')}
         </Link>
-        <Link className={`nc-link ${active === 'arena' ? 'on' : ''}`} href="/leaderboard">
+        <Link aria-current={active === 'arena' ? 'page' : undefined} href="/leaderboard">
           {t('leaderboard')}
         </Link>
+        <a href={PROJECT_REPOSITORY}>GitHub</a>
       </div>
-      <div className="nc-actions">
+      <div className="nav-actions">
         <LanguageToggle />
         <ThemeToggle />
-        {currentUser ? (
-          <Link
-            className={`btn btn-outline ${active === 'account' ? 'active' : ''}`}
-            href="/account/settings"
-          >
-            {accountLabel ? `@${accountLabel}` : t('account')}
+        {account ? (
+          <Link className="nav-account" href="/account/settings">
+            {account.user.username ? `@${account.user.username}` : t('account')}
           </Link>
-        ) : (
-          <a className="btn btn-outline" href={githubSignInHref(signInReturnTo)}>
+        ) : hideLogin ? null : (
+          <a className="nav-account" href={githubSignInHref(back)}>
             {t('signInWithGitHub')}
           </a>
         )}
-        <a className="btn btn-primary" href={githubSignInHref(signInReturnTo)}>
-          {t('startBroadcasting')}
-        </a>
       </div>
     </nav>
   );

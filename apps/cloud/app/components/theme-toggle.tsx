@@ -1,23 +1,27 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 export default function ThemeToggle() {
+  const t = useTranslations('common');
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
 
   useEffect(() => {
-    const currentTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const currentTheme = localStorage.getItem('nowcoding-theme') === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = currentTheme;
     setTheme(currentTheme);
   }, []);
 
   function toggleTheme() {
     const nextTheme = theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem('nowcoding-theme', nextTheme);
     setTheme(nextTheme);
   }
 
   return (
-    <button aria-label="Toggle theme" className="btn-icon" onClick={toggleTheme} type="button">
+    <button aria-label={t('theme')} className="btn-icon" onClick={toggleTheme} type="button">
       <svg aria-hidden="true" className="ico sm" viewBox="0 0 24 24">
         {theme === 'light' ? (
           <path d="M20 14a8 8 0 1 1-10-10 7 7 0 0 0 10 10z" />

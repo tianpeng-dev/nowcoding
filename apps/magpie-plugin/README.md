@@ -1,14 +1,20 @@
 # NowCoding for Magpie
 
-在 Magpie 侧栏选择允许读取的工具，即可离线查看本机七天的 Token、模型分布和估算费用。连接 Cloud 或自托管设备后，可以同步选中的用量、预览公开卡片、复制 GitHub README 代码，以及在浏览器管理设备和排行榜。
+[在 Magpie 中安装](https://usemagpie.ai/p/magpie-nowcoding) · [卡片样式](https://nowcoding.cc/zh-CN/cards) · [官方仓库](https://github.com/tianpeng-dev/nowcoding)
 
-在 Magpie 的插件安装框中输入 `magpie-nowcoding`，或使用 Magpie CLI 安装。
+把你最近的 AI 编程活动变成一张 GitHub 名片。首次打开只需选择允许读取的工具，不用注册账号。
+
+1. 在 Magpie 侧栏打开 **NowCoding**，选择工具并预览。用量按自然日统计，费用只估算有价格的部分。
+2. 在「我的卡片」选择样式，决定公开时连接 GitHub 并确认同步。默认不加入排行榜。
+3. 复制 README 代码，或分享公开主页及 1200 × 630 PNG。可以在[账号设置](https://nowcoding.cc/zh-CN/account/settings)写近况、选择时区、隐藏实时状态或暂停展示。
+
+也可以通过终端安装。
 
 ```sh
 magpie plugin add npm:magpie-nowcoding
 ```
 
-从源码开发时，在仓库根目录执行以下命令。
+## 本地开发
 
 ```sh
 pnpm install --frozen-lockfile
@@ -16,4 +22,4 @@ pnpm --filter magpie-nowcoding build
 magpie plugin add ./apps/magpie-plugin
 ```
 
-Magpie 0.1.4079 或更高版本。插件使用随包发布的本机服务，默认地址为 `127.0.0.1:37481`，端口可在 Magpie 插件选项中设置。设备凭据及同步记录与 NowCoding CLI 共用，插件的工具选择保存在 `~/.nowcoding/magpie.json`。公开卡片与排行榜由服务器生成。
+需要 Magpie 0.1.4079 或更高版本。本机服务默认监听 `127.0.0.1:37481`，可在插件选项中修改端口。设备授权和同步记录与 NowCoding CLI 共用。工具选择保存在 `~/.nowcoding/magpie.json`。仅同步选中的来源，提示词、回复和代码留在本机。暂停公开不会自动停止其他设备的本地采集或同步。

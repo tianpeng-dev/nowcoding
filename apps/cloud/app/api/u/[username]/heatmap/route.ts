@@ -23,6 +23,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
   const year = normalizeHeatmapYear(request.nextUrl.searchParams.get('year'));
 
   return NextResponse.json(await getProfileHeatmap(user, year), {
-    headers: { 'Cache-Control': 'public, max-age=300' },
+    headers: { 'Cache-Control': 'no-store' },
   });
 }

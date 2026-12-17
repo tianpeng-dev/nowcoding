@@ -18,7 +18,11 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./themes": "./src/themes.ts"
+    "./example": "./src/example.ts",
+    "./surface.css": "./src/surface.css",
+    "./card": "./src/card.ts",
+    "./templates": "./src/templates.ts",
+    "./png": "./src/png.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",
@@ -26,7 +30,13 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "@nowcoding/core": "workspace:*"
+    "@expo-google-fonts/geist": "0.4.2",
+    "@expo-google-fonts/geist-mono": "0.4.3",
+    "@expo-google-fonts/newsreader": "0.4.1",
+    "@expo-google-fonts/noto-sans-sc": "0.4.4",
+    "@resvg/resvg-js": "2.6.2",
+    "saxes": "^6.0.0",
+    "zod": "^3.24.1"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

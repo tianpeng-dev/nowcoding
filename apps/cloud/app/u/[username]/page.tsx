@@ -1,231 +1,178 @@
-import { getTranslations } from 'next-intl/server';
+import { PROJECT_REPOSITORY, SOCIAL_HEIGHT, SOCIAL_WIDTH } from '@nowcoding/badge';
+import { cardStyles, renderShareCard, resolveStyle, sourceName } from '@nowcoding/badge/card';
+import type { Metadata } from 'next';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Link } from '../../../i18n/navigation';
+import { resolveAppLocale } from '../../../i18n/routing';
+import { currentBrowserAccount } from '../../../lib/browser-session';
+import { profileCardData } from '../../../lib/profile-card';
 import {
-  formatCloudTimeSaved,
   formatTokenTotal,
-  getProfileHeatmap,
-  getProfileNow,
-  getProfileStats,
+  getProfileSnapshot,
   getPublicProfileUser,
 } from '../../../lib/profile-data';
-import { buildOfficialProfileUrls } from '../../../lib/profile-urls';
+import { buildCardShareUrls, buildOfficialProfileUrls } from '../../../lib/profile-urls';
+import { Arrow } from '../../components/brand';
+import CloudNav from '../../components/cloud-nav';
+import ShareActions from '../../components/share-actions';
+import { ActivityHistory } from './activity-history';
 
-export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ style?: string }> };
 
-type PageProps = {
-  params: Promise<{ username: string }>;
-};
-
-function formatLastActive(value: string | null): string {
-  if (!value) {
-    return '';
-  }
-
-  return new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
-
-function badgeLabel(type: string): string {
-  return type === 'live' ? 'live' : type.toUpperCase();
-}
-
-export default async function UserProfilePage({ params }: PageProps) {
-  const { username } = await params;
-  const user = await getPublicProfileUser(username);
-  const t = await getTranslations('profile');
-
-  if (!user) {
-    notFound();
-  }
-
-  const [stats, now, heatmap] = await Promise.all([
-    getProfileStats(user, '7d'),
-    getProfileNow(user),
-    getProfileHeatmap(user, new Date().getUTCFullYear()),
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ username }, query, t] = await Promise.all([
+    params,
+    searchParams,
+    getTranslations('studio'),
   ]);
-  const urls = buildOfficialProfileUrls(user.username);
-  const displayName = user.displayName ?? user.username;
-  const isLive = now.status === 'active';
-  const statusLabel =
-    now.currentSource && now.status !== 'offline'
-      ? `${now.status} on ${now.currentSource}`
-      : now.status;
-  const peakActivity = stats.peakActivity?.label ?? t('notEnoughData');
-  const heatmapWeeks = Array.from(
-    { length: 52 },
-    (_, week) => `week-${String(week + 1).padStart(2, '0')}`,
-  );
+  const user = await getPublicProfileUser(username);
+  if (!user) return { robots: { index: false, follow: false } };
+  const urls = buildCardShareUrls(username, resolveStyle(query.style, user.cardStyle));
+  const title = `@${username} · NowCoding`;
+  const description =
+    user.nowText || t('socialDescription', { name: user.displayName || username });
+  const image = {
+    url: urls.png,
+    width: SOCIAL_WIDTH,
+    height: SOCIAL_HEIGHT,
+    type: 'image/png',
+    alt: title,
+  };
+  return {
+    title,
+    description,
+    openGraph: { title, description, url: urls.profile, type: 'website', images: [image] },
+    twitter: { title, description, card: 'summary_large_image', images: [image] },
+  };
+}
 
+export default async function UserProfilePage({ params, searchParams }: Props) {
+  const [{ username }, query, locale, t] = await Promise.all([
+    params,
+    searchParams,
+    getLocale(),
+    getTranslations('studio'),
+  ]);
+  const user = await getPublicProfileUser(username);
+  if (!user) notFound();
+  const [snapshot, account] = await Promise.all([
+    getProfileSnapshot(user),
+    currentBrowserAccount(),
+  ]);
+  const isOwner = account?.user.id === user.id;
+  const style = resolveStyle(query.style, user.cardStyle);
+  const { stats, now } = snapshot;
+  const data = profileCardData(user, stats, now);
+  const active = stats.sparkline.filter((d) => d.totalTokens !== '0').length;
+  const name = user.displayName || user.username;
+  const live = now.status === 'active';
+  const elapsed = now.lastActiveAt ? Date.parse(now.generatedAt) - Date.parse(now.lastActiveAt) : 0;
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
+  const ago =
+    elapsed >= 86400000
+      ? relative.format(-Math.floor(elapsed / 86400000), 'day')
+      : elapsed >= 3600000
+        ? relative.format(-Math.floor(elapsed / 3600000), 'hour')
+        : relative.format(-Math.max(1, Math.floor(elapsed / 60000)), 'minute');
+  const last = now.lastActiveAt
+    ? new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: user.timezone,
+      }).format(new Date(now.lastActiveAt))
+    : '';
+  const styled = buildCardShareUrls(username, style);
+  const { badges } = buildOfficialProfileUrls(username);
+  const encoded = encodeURIComponent(username);
+  const image = `data:image/svg+xml;base64,${Buffer.from(renderShareCard(data, style)).toString('base64')}`;
   return (
-    <main className="shell profile-shell">
-      <nav className="nav" aria-label={t('primaryNavigation')}>
-        <Link className="brand" href="/">
-          <span className="brand-mark">N</span>
-          <span>
-            <span className="brand-name">NowCoding Cloud</span>
-            <span className="brand-note">{t('title')}</span>
-          </span>
-        </Link>
-        <div className="nav-links">
-          <Link className="button secondary" href="/leaderboard">
-            {t('arena')}
-          </Link>
-          <a className="button primary" href={urls.card}>
-            {t('svgCard')}
-          </a>
-        </div>
-      </nav>
-
-      <header className="profile-hero">
-        <div className="profile-id">
-          {user.avatarUrl ? (
-            <img alt="" height={92} src={user.avatarUrl} width={92} />
-          ) : (
-            <span className="profile-avatar-fallback">{displayName.slice(0, 1).toUpperCase()}</span>
-          )}
-          <div>
-            <p className="eyebrow">{t('title')}</p>
-            <h1>{displayName}</h1>
-            <p className="profile-handle">@{user.username}</p>
-          </div>
-        </div>
-        <span className={`profile-status ${isLive ? 'active' : ''}`}>
-          <span className="dot" />
-          {statusLabel}
-        </span>
-      </header>
-
-      <section className="profile-main">
-        <div className="profile-panel card-preview-panel">
-          <div className="panel-heading">
+    <main className="shell">
+      <CloudNav signInReturnTo={`/u/${encoded}?style=${style}`} />
+      <div className="profile-view">
+        <header className="page-head">
+          <div className="identity">
+            {user.avatarUrl ? <img src={user.avatarUrl} alt="" width={64} height={64} /> : null}
             <div>
-              <p className="eyebrow">{t('readmeCard')}</p>
-              <h2>{t('headline')}</h2>
+              <h1>{name}</h1>
+              <p className="help">@{username}</p>
             </div>
-            <a className="button secondary" href={urls.card}>
-              {t('openSvg')}
+          </div>
+          {isOwner ? (
+            <Link
+              className="button primary"
+              href={{ pathname: '/account/settings', query: { style } }}
+            >
+              {t('customize')} <Arrow />
+            </Link>
+          ) : (
+            <Link className="button primary" href={{ pathname: '/onboarding', query: { style } }}>
+              {t('useStyle')} <Arrow />
+            </Link>
+          )}
+        </header>
+        <div className="profile-body">
+          <section className="presence">
+            {user.showLive && now.lastActiveAt ? (
+              <p className={live ? 'status live' : 'status'}>
+                <span className="dot" />
+                {live ? t('now') : t('activeAgo', { ago })}
+                {now.currentSource ? ` · ${sourceName(now.currentSource)}` : null}
+              </p>
+            ) : null}
+            {user.nowText ? <h2>{user.nowText}</h2> : null}
+            <p className="activity-line">
+              {active ? t('activityLabel', { count: active }) : t('quietWeek')}
+            </p>
+            {last ? (
+              <p className="help">
+                {last} · {user.timezone}
+              </p>
+            ) : null}
+            <p className="help">
+              {data.tokens} tokens{stats.streak ? ` · ${t('streak', { count: stats.streak })}` : ''}
+            </p>
+          </section>
+          <section className="profile-sharing">
+            <a className="image-link" href={PROJECT_REPOSITORY}>
+              <img
+                alt={`${name} · NowCoding`}
+                width="800"
+                height="330"
+                src={image}
+                className="preview"
+              />
             </a>
-          </div>
-          <img
-            alt={`${displayName} NowCoding activity card`}
-            className="profile-card-preview"
-            src={urls.card}
-          />
-        </div>
-
-        <aside className="profile-panel profile-side">
-          <div>
-            <p className="eyebrow">{t('now')}</p>
-            <dl className="profile-facts">
-              <div>
-                <dt>{t('lastActive')}</dt>
-                <dd>{formatLastActive(now.lastActiveAt) || t('noRecentActivity')}</dd>
+            <div className="row spread style-bar">
+              <div className="tabs" aria-label={t('styles')}>
+                {cardStyles.map((item) => (
+                  <Link
+                    key={item.id}
+                    className="tab"
+                    aria-current={item.id === style ? 'page' : undefined}
+                    href={{ pathname: `/u/${encoded}`, query: { style: item.id } }}
+                    scroll={false}
+                  >
+                    {item.name[resolveAppLocale(locale)]}
+                  </Link>
+                ))}
               </div>
-              <div>
-                <dt>{t('source')}</dt>
-                <dd>{now.currentSource ?? t('unknown')}</dd>
-              </div>
-              <div>
-                <dt>{t('model')}</dt>
-                <dd>{now.currentModel ?? stats.topModel ?? t('unknown')}</dd>
-              </div>
-              <div>
-                <dt>{t('topSource')}</dt>
-                <dd>{stats.topSource ?? t('noUsageYet')}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div>
-            <p className="eyebrow">{t('share')}</p>
-            <div className="badge-grid">
-              <a href={urls.card}>{t('githubReadme')}</a>
-              <a
-                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-                  `See what ${displayName} is coding with AI right now`,
-                )}&url=${encodeURIComponent(urls.profile)}`}
-              >
-                X / Twitter
-              </a>
-              <a href={urls.profile}>{t('profileLink')}</a>
-              <a href={urls.card}>{t('svgCard')}</a>
+              <Link className="quiet-link" href={{ pathname: '/cards', query: { user: username } }}>
+                {t('styles')} <Arrow />
+              </Link>
             </div>
-          </div>
-
-          <div>
-            <p className="eyebrow">{t('badges')}</p>
-            <div className="badge-grid">
-              {Object.entries(urls.badges).map(([type, url]) => (
-                <a href={url} key={type}>
-                  {badgeLabel(type)}
-                </a>
-              ))}
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      <section aria-label={t('activityProof')}>
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">{t('activityProof')}</p>
-            <h2>{t('activityProofHeadline')}</h2>
-          </div>
+            <ShareActions {...styled} badges={badges} username={username} />
+          </section>
         </div>
-        <div className="profile-grid" aria-label={t('profileStats')}>
-          <div className="profile-metric primary">
-            <span className="metric-label">{t('tokens7d')}</span>
-            <strong>{formatTokenTotal(stats.totalTokens)}</strong>
-            <span>{stats.milestone ?? t('buildingMomentum')}</span>
-          </div>
-          <div className="profile-metric">
-            <span className="metric-label">{t('today')}</span>
-            <strong>{formatTokenTotal(now.todayTokens)}</strong>
-            <span>{now.currentModel ?? t('unknownModel')}</span>
-          </div>
-          <div className="profile-metric">
-            <span className="metric-label">{t('streak')}</span>
-            <strong>{stats.streak.toLocaleString('en-US')}d</strong>
-            <span>
-              {t('activeDays', {
-                count: heatmap.cells.length.toLocaleString('en-US'),
-              })}
-            </span>
-          </div>
-          <div className="profile-metric">
-            <span className="metric-label">{t('timeSaved')}</span>
-            <strong>{formatCloudTimeSaved(stats.timeSavedMinutes)}</strong>
-            <span>{peakActivity}</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="profile-panel heatmap-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">{t('heatmapEyebrow', { year: heatmap.year })}</p>
-            <h2>
-              {t('activeDays', {
-                count: heatmap.cells.length.toLocaleString('en-US'),
-              })}
-            </h2>
-          </div>
-          <span className="pill">{heatmap.timezone}</span>
-        </div>
-        <div className="heatmap-strip" aria-label={t('heatmapLabel', { year: heatmap.year })}>
-          {heatmapWeeks.map((weekKey, index) => {
-            const active = heatmap.cells.length > index;
-
-            return (
-              <span className={active ? 'heatmap-cell active' : 'heatmap-cell'} key={weekKey} />
-            );
-          })}
-        </div>
-      </section>
+        <ActivityHistory
+          username={username}
+          days={stats.sparkline}
+          timezone={user.timezone}
+          total={formatTokenTotal(stats.totalTokens)}
+        />
+      </div>
     </main>
   );
 }

@@ -88,13 +88,17 @@ describe('onboarding data helpers', () => {
     ]);
 
     for (const required of [
-      'Device',
-      'First sync',
-      'Arena',
-      'Profile',
-      'Automatic sync',
-      'Enabled',
-      'Not enabled yet',
+      "t('device')",
+      "t('firstSync')",
+      "t('arena')",
+      "s('openProfile')",
+      "t('automaticSync')",
+      "t('enabled')",
+      "t('notEnabledYet')",
+      'readmeCardMarkdown(links.card)',
+      'MAGPIE_INSTALL',
+      'data.usage.hasUsage',
+      'leaveArenaFromOnboarding',
     ]) {
       expect(pageSource).toContain(required);
     }

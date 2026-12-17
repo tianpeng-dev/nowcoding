@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
+import { Link } from '../../../i18n/navigation';
 import CloudNav from '../../components/cloud-nav';
 import DeviceStatusClient from './device-status-client';
 
@@ -45,7 +45,7 @@ function DeviceCodeForm({
           />
         </div>
         <label className="check-row" htmlFor="joinArena">
-          <input defaultChecked id="joinArena" name="joinArena" type="checkbox" value="true" />
+          <input id="joinArena" name="joinArena" type="checkbox" value="true" />
           <span>{t('joinLeaderboard')}</span>
         </label>
         <p className="help">{t('joinLeaderboardHelp')}</p>

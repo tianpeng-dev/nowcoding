@@ -14,6 +14,9 @@ export { aggregateToBuckets, BUCKET_MS, bucketStartOf } from './aggregator';
 export { extractSessions, hashSessionId } from './extractor';
 export type { MessageRecord } from './extractor';
 export {
+  calendarDays,
+  calendarStart,
+  localHourOfDay,
   buildYearHeatmapCells,
   heatmapLevel,
   toLocalDateKey,

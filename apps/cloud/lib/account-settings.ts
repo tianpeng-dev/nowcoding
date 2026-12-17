@@ -8,7 +8,7 @@ export type AccountSettings = {
 export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   uploadProject: false,
   uploadHostname: false,
-  showCost: true,
+  showCost: false,
   showLive: true,
 };
 

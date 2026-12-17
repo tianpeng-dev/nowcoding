@@ -2,10 +2,11 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { MessageRecord } from '@nowcoding/core';
 import { BaseParser, type ParserContext, type ParserResult } from './_base/base-parser';
+import { startFile } from './_base/usage-file-cache';
 
 // Claude Code stores per-project session jsonl logs under
 // ~/.claude/projects/<encoded-project>/<session>.jsonl
-// W3 will expand this with the full vibe-usage rules; W1 keeps it minimal.
+
 export class ClaudeCodeParser extends BaseParser {
   readonly source = 'claude-code';
 
@@ -58,6 +59,8 @@ export class ClaudeCodeParser extends BaseParser {
         }
         ctx.scannedFiles.push({ path: filePath, mtime, size });
 
+        const complete = startFile(ctx, result, filePath, stat);
+        if (!complete) continue;
         let raw: string;
         try {
           raw = await fs.readFile(filePath, 'utf8');
@@ -66,6 +69,7 @@ export class ClaudeCodeParser extends BaseParser {
           continue;
         }
         const project = this.sanitizeProject(dir, ctx.allowProject);
+        const messages = new Map<string, number>();
         for (const line of raw.split(/\r?\n/)) {
           if (!line.trim()) continue;
           let entry: ClaudeJsonlLine;
@@ -76,8 +80,24 @@ export class ClaudeCodeParser extends BaseParser {
             continue;
           }
           const rec = toRecord(entry, this.source, project);
-          if (rec) result.records.push(rec);
+          if (!rec) continue;
+          // Multiple content blocks can repeat cumulative usage for a single response.
+          // Never infer identity from token counts or collapse independent messages.
+          const id = entry.message?.id;
+          const key =
+            typeof id === 'string' && id
+              ? JSON.stringify([entry.sessionId, entry.requestId, id])
+              : null;
+          const index = key ? messages.get(key) : undefined;
+          if (index !== undefined) {
+            const previous = result.records[index];
+            if (previous && rec.outputTokens >= previous.outputTokens) result.records[index] = rec;
+          } else {
+            if (key) messages.set(key, result.records.length);
+            result.records.push(rec);
+          }
         }
+        complete();
       }
     }
     return result;
@@ -88,7 +108,9 @@ interface ClaudeJsonlLine {
   type?: string;
   timestamp?: string;
   sessionId?: string;
+  requestId?: string;
   message?: {
+    id?: string;
     model?: string;
     role?: string;
     usage?: {

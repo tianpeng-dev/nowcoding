@@ -21,14 +21,22 @@ export const metadata: Metadata = {
     title: 'NowCoding public profile',
     description:
       'Live coding activity, token totals, streaks, and tools from a public NowCoding profile.',
-    images: ['/og/profile.png'],
+    images: [
+      {
+        url: '/card.png',
+        type: 'image/png',
+        width: 1200,
+        height: 630,
+        alt: 'NowCoding activity card',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'NowCoding public profile',
     description:
       'Live coding activity, token totals, streaks, and tools from a public NowCoding profile.',
-    images: ['/og/profile.png'],
+    images: ['/card.png'],
   },
 };
 

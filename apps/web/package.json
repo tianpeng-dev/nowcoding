@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build --webpack",
+    "dev": "node ../../packages/badge/prepare-fonts.mjs && next dev --turbopack",
+    "build": "node ../../packages/badge/prepare-fonts.mjs && next build --webpack",
     "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:i18n": "vitest run --root ../.. apps/web/tests/i18n-messages.test.ts",
@@ -24,6 +24,7 @@
     "react-dom": "^19.1.0",
     "recharts": "^2.15.0",
     "satori": "^0.12.2",
+    "@resvg/resvg-js": "2.6.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {

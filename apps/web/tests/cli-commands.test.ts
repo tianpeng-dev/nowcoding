@@ -16,8 +16,6 @@ const canonicalRepo = 'https://github.com/tianpeng-dev/nowcoding';
 const canonicalCloneCommand = `git clone ${canonicalRepo}.git`;
 const englishSocialFirstSentence =
   'NowCoding shows what builders are coding with AI right now, then turns that live activity into profiles, README cards, badges, and social proof.';
-const chineseSocialFirstSentence =
-  'NowCoding 展示开发者此刻正在用 AI 创作什么，并把这种实时状态变成主页、README 卡片、徽章和可传播的社交证明。';
 const globalDaemonCommandBlock = CLOUD_GLOBAL_COMMANDS.join('\n');
 const sourceVerifyBlock = SOURCE_VERIFY_COMMANDS.join('\n');
 
@@ -113,7 +111,7 @@ describe('CLI command contract', () => {
   });
 
   it('keeps README daemon setup on global commands and source verification on the public repo', () => {
-    for (const readmePath of ['README.md', 'README_zh.md', 'apps/cli/README.md']) {
+    for (const readmePath of ['apps/cli/README.md']) {
       const readme = readTextFile(readmePath);
 
       expect(readme).toContain(globalDaemonCommandBlock);
@@ -122,9 +120,24 @@ describe('CLI command contract', () => {
     }
   });
 
-  it('keeps README product introductions social-first', () => {
-    expect(readTextFile('README.md')).toContain(englishSocialFirstSentence);
+  it('keeps CLI product guidance and the actual source checks in the CLI reference', () => {
     expect(readTextFile('apps/cli/README.md')).toContain(englishSocialFirstSentence);
-    expect(readTextFile('README_zh.md')).toContain(chineseSocialFirstSentence);
   });
+
+  it.each(['README.md', 'README_zh.md'])(
+    'offers a stable sample, Magpie first, Cloud CLI fallback and a contribution path in %s',
+    (file) => {
+      const page = readTextFile(file);
+      const install = page.indexOf('https://usemagpie.ai/p/magpie-nowcoding');
+      expect(install).toBeGreaterThan(0);
+      expect(install).toBeLessThan(page.indexOf('npm install -g nowcoding'));
+      expect(page).toContain('magpie plugin add npm:magpie-nowcoding');
+      expect(page).toContain('nowcoding login\nnowcoding sync');
+      expect(page).toContain(`](docs/assets/nowcoding.svg)](${canonicalRepo})`);
+      expect(page).toContain('https://nowcoding.cc/u/tianpeng-dev/card.svg');
+      expect(page).toContain('docs/card-templates.md');
+      expect(page).not.toContain('npx nowcoding daemon');
+      expect(readTextFile('docs/assets/nowcoding.svg')).toContain('<svg');
+    },
+  );
 });

@@ -1,3 +1,4 @@
+import { cardLinks } from '@nowcoding/badge';
 const DEFAULT_CLOUD_URL = 'https://nowcoding.cc';
 
 export const PROFILE_BADGE_TYPES = ['today', 'week', 'total', 'model', 'streak', 'live'] as const;
@@ -10,10 +11,14 @@ export type OfficialProfileUrls = {
   badges: Record<ProfileBadgeType, string>;
 };
 
-function cloudBaseUrl(): string {
+export function cloudBaseUrl(): string {
   const configured = process.env.NOWCODING_CLOUD_URL?.trim();
 
   return (configured || DEFAULT_CLOUD_URL).replace(/\/+$/, '');
+}
+
+export function buildCardShareUrls(username: string, style?: string) {
+  return cardLinks(buildOfficialProfileUrls(username).profile, style);
 }
 
 export function buildOfficialProfileUrls(username: string): OfficialProfileUrls {

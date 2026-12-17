@@ -54,4 +54,25 @@ describe('CodexParser', () => {
 
     expect(result.records[0]?.project).toBe('NowCoding');
   });
+
+  it('counts repeated usage notifications once and keeps equal-sized requests with new totals', async () => {
+    const original = await readParserFixture('codex', 'typical.jsonl');
+    const last = JSON.parse(original.trim().split('\n').at(-1) ?? '');
+    const repeated = { ...last, timestamp: '2026-05-14T08:00:01.000Z' };
+    const next = structuredClone(last);
+    next.timestamp = '2026-05-14T08:00:02.000Z';
+    next.payload.info.total_token_usage.input_tokens += 45;
+    next.payload.info.total_token_usage.output_tokens += 6;
+    await writeFixture(
+      tmp,
+      '.codex/sessions/render.jsonl',
+      [original.trimEnd(), JSON.stringify(repeated), JSON.stringify(next)].join('\n'),
+    );
+    const { records, errors } = await new CodexParser().parse(parserContext(tmp));
+    expect(errors).toEqual([]);
+    expect(records.map((record) => record.timestamp.toISOString())).toEqual([
+      last.timestamp,
+      next.timestamp,
+    ]);
+  });
 });

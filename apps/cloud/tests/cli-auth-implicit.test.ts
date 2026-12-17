@@ -374,10 +374,10 @@ describe('implicit CLI auth', () => {
     ]);
 
     expect(pageSource).toMatch(/t\(['"]deviceAdded['"]\)/);
-    expect(clientSource).toContain('Device token saved by the CLI');
-    expect(clientSource).toContain(
-      'Device details unavailable. Check your terminal or run nowcoding login again.',
-    );
+    expect(clientSource).toContain("useTranslations('deviceLogin')");
+    expect(clientSource).toContain("t('claimed')");
+    expect(clientSource).toContain("t('unavailable')");
+    expect(clientSource).toContain('nextStatus.device.claimed');
     expect(pageSource).toContain('/account/devices');
     for (const secretPattern of ['nc_dev_', 'pollToken', 'flowToken', 'tokenHash']) {
       expect(clientSource).not.toContain(secretPattern);

@@ -7,6 +7,7 @@ export interface FetchJsonInit {
 
 interface StartResponse {
   verificationUrl?: unknown;
+  expiresAt?: unknown;
   pollToken?: unknown;
   userCode?: unknown;
 }
@@ -66,6 +67,7 @@ export async function beginLogin(
 
   return {
     verificationUrl: started.verificationUrl,
+    expiresAt: typeof started.expiresAt === 'string' ? started.expiresAt : undefined,
     pollToken: started.pollToken,
     userCode: started.userCode,
   };

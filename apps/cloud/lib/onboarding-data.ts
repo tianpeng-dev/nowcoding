@@ -1,6 +1,7 @@
 import { getCloudUrl } from '@nowcoding/cloud-core';
 import { type Database, devices, getDb, usageBuckets } from '@nowcoding/cloud-db';
-import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { calendarStart } from '@nowcoding/core';
+import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { readArenaConsentForUser } from './arena-consent';
 import { PROFILE_BADGE_TYPES, type ProfileBadgeType } from './profile-urls';
 
@@ -81,16 +82,23 @@ export async function summarizeUsageForOnboarding(
   db: Pick<Database, 'select'>,
   userId: string,
   now = new Date(),
+  timezone = 'UTC',
 ): Promise<OnboardingUsageSummary> {
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const sevenDaysAgo = calendarStart(now, 7, timezone);
   const [row] = await db
     .select({
-      totalTokens7d: sql<string>`coalesce(sum(${usageBuckets.totalTokens}), 0)::text`,
-      requestCount7d: sql<string>`coalesce(sum(${usageBuckets.requestCount}), 0)::text`,
-      latestSyncAt: sql<Date | null>`max(${usageBuckets.bucketStart})`,
+      totalTokens7d: sql<string>`coalesce(sum(${usageBuckets.totalTokens}) filter(where ${usageBuckets.bucketStart}>=${sevenDaysAgo.toISOString()}), 0)::text`,
+      requestCount7d: sql<string>`coalesce(sum(${usageBuckets.requestCount}) filter(where ${usageBuckets.bucketStart}>=${sevenDaysAgo.toISOString()}), 0)::text`,
+      latestSyncAt: sql`max(${usageBuckets.createdAt})`.mapWith(usageBuckets.createdAt),
     })
     .from(usageBuckets)
-    .where(and(eq(usageBuckets.userId, userId), gte(usageBuckets.bucketStart, sevenDaysAgo)))
+    .where(
+      and(
+        eq(usageBuckets.userId, userId),
+        sql`${usageBuckets.totalTokens}>0`,
+        lte(usageBuckets.bucketStart, now),
+      ),
+    )
     .limit(1);
 
   const totalTokens7d = numericSummaryValue(row?.totalTokens7d);
@@ -161,10 +169,11 @@ export async function loadOnboardingData(
   username: string,
   db: Database = getDb(),
   cloudUrl = getCloudUrl(),
+  timezone = 'UTC',
 ) {
   const [device, usage, arena] = await Promise.all([
     loadLatestOnboardingDevice(db, userId),
-    summarizeUsageForOnboarding(db, userId),
+    summarizeUsageForOnboarding(db, userId, new Date(), timezone),
     readArenaConsentForUser(db, userId),
   ]);
 

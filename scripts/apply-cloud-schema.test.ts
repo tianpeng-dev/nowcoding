@@ -109,6 +109,7 @@ describe('apply-cloud-schema helpers', () => {
       '0004_schema_migrations_rls.sql',
       '0005_fk_indexes.sql',
       '0006_device_management.sql',
+      '0007_profile_publishing.sql',
     ]);
   });
 

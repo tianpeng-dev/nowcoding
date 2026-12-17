@@ -5,117 +5,146 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="nowcoding-page" content="__PAGE_TOKEN__" />
     <title>NowCoding</title>
+    <link rel="stylesheet" href="surface.css" />
     <link rel="stylesheet" href="style.css" />
     <script src="app.js" defer></script>
   </head>
   <body>
     <main>
       <header>
-        <div>
-          <small>NowCoding</small>
-          <h1>编码活动</h1>
+        <button type="button" class="brand" data-open="repo" aria-label="NowCoding 官方仓库">
+          <svg aria-hidden="true" viewBox="0 0 32 32" fill="none"><path d="M3 19v-6m6.5 12V7M16 28V4m6.5 18V10m6.5 8v-4" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+          NowCoding
+        </button>
+        <nav id="tabs" class="tabs" aria-label="主要功能" hidden>
+          <button class="tab" data-tab="card" aria-pressed="true">我的卡片</button>
+          <button class="tab" data-tab="activity" aria-pressed="false">本机用量</button>
+        </nav>
+        <div class="row" id="toolbar" hidden>
+          <button type="button" id="refresh" aria-label="刷新本机数据" title="刷新本机数据">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="ico"><path d="M20 11a8 8 0 1 0-2 6.3M20 4v7h-7"/></svg>
+          </button>
+          <button type="button" id="settings" aria-pressed="false">设置</button>
         </div>
-        <button id="refresh">刷新用量</button>
       </header>
-      <nav aria-label="编码活动">
-        <button data-tab="activity" aria-pressed="true">本机活动</button
-        ><button data-tab="device" aria-pressed="false">同步与设备</button
-        ><button data-tab="public" aria-pressed="false">公开展示</button>
-      </nav>
-      <p id="status" role="status" aria-live="polite"></p>
-      <section id="activity">
-        <div class="metrics">
-          <article>
-            <h2>今日 Token</h2>
-            <strong id="today">—</strong>
-          </article>
-          <article>
-            <h2>近七天估算费用</h2>
-            <strong id="cost">—</strong>
-          </article>
-          <article>
-            <h2>近七天活跃天数</h2>
-            <strong id="active">—</strong>
-          </article>
-        </div>
-        <p id="unpriced"></p>
-        <div class="columns">
-          <article>
-            <h2>每日用量</h2>
-            <ol id="days"></ol>
-          </article>
-          <article>
-            <h2>模型分布</h2>
-            <ol id="models"></ol>
-          </article>
-        </div>
-        <details id="tools">
-          <summary>允许读取的本机工具</summary>
-          <p>只读取所选工具的编码活动。选择后即可在本机查看。</p>
-          <form id="sources">
-            <fieldset id="choices" aria-label="编码工具"></fieldset>
-            <button id="save-sources" type="button">保存选择</button>
-          </form>
-        </details>
-      </section>
-      <section id="device" hidden>
-        <article>
-          <h2>设备连接</h2>
-          <p id="connection"></p>
-          <p id="sync-time"></p>
-          <p id="sync-error"></p>
-          <button id="sync">同步所选工具</button>
-          <button data-open="devices">管理 Cloud 设备</button>
-        </article>
-        <article>
-          <h2>连接 NowCoding Cloud</h2>
-          <p>
-            绑定设备会打开系统浏览器。同步会上传所选工具的用量汇总和匿名会话统计。
-          </p>
-          <label
-            ><input
-              type="checkbox"
-              id="arena"
-            />加入公开排行榜，展示账号、头像、Token、估算费用、活跃时间和连续天数</label
-          ><button id="login">使用 GitHub 登录</button>
-        </article>
-        <details>
-          <summary>连接自托管服务</summary>
-          <form id="selfhost">
-            <label
-              >服务器地址<input
-                name="endpoint"
-                type="url"
-                required
-                placeholder="https://your-domain.example" /></label
-            ><label
-              >接收令牌<input
-                name="token"
-                type="password"
-                autocomplete="off"
-                required
-                placeholder="nc_live_…" /></label
-            ><button id="connect-self" type="button">连接设备</button>
-          </form>
-        </details>
-      </section>
-      <section id="public" hidden>
-        <article>
-          <h2>公开主页与 README 卡片</h2>
-          <p id="share-state"></p>
-          <div id="share">
-            <button data-open="profile">打开主页</button>
-            <button data-open="card">预览卡片</button
-            ><label
-              >GitHub README 嵌入代码<textarea
-                id="markdown"
-                readonly
-                rows="3"
-              ></textarea></label
-            ><button id="copy">复制嵌入代码</button>
-            <button data-open="settings">管理公开字段与排行榜</button>
+      <p id="status" role="status" aria-live="polite">正在读取本机设置…</p>
+      <button id="retry" class="link" hidden>重试</button>
+
+      <section id="setup" hidden>
+        <p class="eyebrow" id="setup-tag">仅在本机</p>
+        <h1 id="setup-title">选择你的编程工具</h1>
+        <p class="lead">只读取你勾选的工具。先在本机预览名片，确认同步前不会上传用量。</p>
+        <form id="source-form">
+          <fieldset id="choices" aria-label="常用工具"></fieldset>
+          <details id="other-tools"><summary>其他工具</summary><fieldset id="others" aria-label="其他工具"></fieldset></details>
+          <div class="row">
+            <button type="submit" class="button primary" id="save-sources">预览我的卡片 →</button>
+            <button type="button" class="button" id="cancel-edit" hidden>取消</button>
           </div>
-        </article>
+        </form>
+        <p class="help">无需账号。提示词、回复和代码始终留在本机。</p>
+        <section id="advanced" hidden>
+          <h2>设备与同步</h2>
+          <div class="row spread">
+            <span id="device-info"></span>
+            <button data-open="devices" class="link" id="devices">管理设备 ↗</button>
+          </div>
+          <p class="help" id="sync-info"></p>
+          <button type="button" class="button" id="reconnect">重新连接 GitHub</button>
+          <details id="server-options">
+            <summary>连接自托管服务</summary>
+            <form id="self-host" class="stack">
+              <label>服务地址<input type="url" name="endpoint" placeholder="https://example.com" required/></label>
+              <label>上传令牌<input type="password" name="token" autocomplete="off" required/></label>
+              <p class="help">连接后会替换这台电脑上 NowCoding CLI 与插件共用的同步目标。</p>
+              <button class="button" type="submit">验证并连接</button>
+            </form>
+          </details>
+        </section>
+      </section>
+
+      <section id="card" hidden>
+        <div class="row spread section-head">
+          <div><p class="eyebrow" id="preview-label">本机预览</p><h1 id="now">我的编程名片</h1></div>
+          <p id="last-active" class="help"></p>
+        </div>
+        <div class="card-layout">
+          <div class="art">
+            <img id="preview" width="800" height="330" alt="NowCoding 名片预览" />
+            <div class="row spread style-picker">
+              <div class="tabs" id="styles" role="group" aria-label="卡片样式"></div>
+              <button type="button" class="link" data-open="styles">样式商店 ↗</button>
+            </div>
+            <p id="preview-caption" class="help"></p>
+          </div>
+          <div class="sidebar">
+            <div id="share" hidden>
+              <h2>分享名片</h2>
+              <button id="copy" class="button primary">复制 GitHub 代码</button>
+              <div class="row">
+                <button id="copy-link" class="button">复制链接</button>
+                <button data-open="png" class="button">打开 PNG ↗</button>
+              </div>
+              <details id="share-more">
+                <summary>更多分享方式</summary>
+                <div class="row"><button class="link" data-open="profile">公开主页 ↗</button><button class="link" data-open="card">SVG ↗</button></div>
+                <label>README Markdown<textarea rows="4" id="markdown" readonly></textarea></label>
+              </details>
+            </div>
+            <div id="paused" hidden>
+              <h2>已暂停公开</h2>
+              <p class="help">访客暂时无法访问你的主页和名片，本机记录仍然可用。</p>
+            </div>
+            <div id="login-panel" hidden>
+              <h2>把名片放上 GitHub</h2>
+              <p class="help">先连接设备，再确认同步。只在本机查看可以跳过这一步。</p>
+              <label class="consent"><input type="checkbox" id="arena"/>同时加入公开排行榜</label>
+              <button type="button" class="button primary" id="login">用 GitHub 连接</button>
+            </div>
+            <div id="waiting" hidden>
+              <h2>在浏览器完成授权</h2><p class="help">授权后回到这里，确认要同步的用量。</p>
+              <button type="button" id="cancel-login" class="button">取消连接</button>
+            </div>
+            <div id="connection" hidden>
+              <h2 id="publish-title">确认公开内容</h2>
+              <p class="help" id="disclosure"></p>
+              <button type="button" class="button primary" id="sync">同步并公开名片</button>
+              <p class="help" id="sync-time"></p>
+              <label class="consent" id="automatic-label" hidden>
+                <input type="checkbox" id="automatic"/>面板可见时每 5 分钟同步
+              </label>
+              <button type="button" class="link" id="privacy" data-open="settings">编辑近况与公开设置 ↗</button>
+            </div>
+          </div>
+        </div>
+        <label id="manual-copy" hidden>请选中后手动复制<textarea rows="3" id="manual-text" readonly></textarea></label>
+        <p class="help" id="sources-line"></p>
+      </section>
+
+      <section id="activity" hidden>
+        <div class="row spread section-head">
+          <div><p class="eyebrow">本机用量</p><h1 id="activity-title">最近七天</h1></div>
+          <div id="periods" class="tabs" role="group" aria-label="统计周期">
+            <button class="tab" data-period="today" aria-pressed="false">今天</button>
+            <button class="tab" data-period="7d" aria-pressed="true">7 天</button>
+            <button class="tab" data-period="30d" aria-pressed="false">30 天</button>
+          </div>
+        </div>
+        <div class="metrics">
+          <div><span>Token 总量</span><strong id="total"></strong></div>
+          <div><span>活跃天数</span><strong id="active"></strong></div>
+          <div><span>估算费用</span><strong id="cost"></strong></div>
+        </div>
+        <p id="unpriced" class="help"></p>
+        <p id="empty" class="help" hidden>这个周期没有读取到活动。检查所选工具是否有本机记录，或切换统计周期。</p>
+        <div class="breakdown">
+          <div><h2>每日用量</h2><ol id="days"></ol></div>
+          <div>
+            <h2>常用模型</h2><ol id="models"></ol>
+            <details><summary>Token 明细</summary><ol id="token-details"></ol></details>
+          </div>
+        </div>
+        <p id="as-of" class="help"></p>
       </section>
     </main>
   </body>

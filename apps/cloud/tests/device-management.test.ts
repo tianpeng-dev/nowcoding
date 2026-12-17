@@ -533,7 +533,10 @@ describe('account page source boundaries', () => {
       fs.readFile(new URL('../app/account/settings/page.tsx', import.meta.url), 'utf8'),
     );
 
-    expect(source).toContain('Account settings');
+    expect(source).toContain('<PublishingForm');
+    expect(source).toContain('currentBrowserAccount()');
+    expect(source).toContain('profilePausedAt');
+    expect(source).toContain('user.showLive');
     expect(source).not.toContain('tokenHash');
     expect(source).not.toContain('rawToken');
   });

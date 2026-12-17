@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from 'drizzle-orm/pg-core';
 
 function withContractName<TTable>(table: TTable, name: string): TTable {
@@ -37,6 +38,10 @@ export const users = withContractName(
     avatarUrl: text('avatar_url'),
     timezone: text('timezone').default('UTC'),
     hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+    profilePausedAt: timestamp('profile_paused_at', { withTimezone: true }),
+    showLive: boolean('show_live').notNull().default(true),
+    nowText: varchar('now_text', { length: 80 }),
+    cardStyle: varchar('card_style', { length: 40 }).notNull().default('classic'),
     ...timestamps,
   }),
   'users',

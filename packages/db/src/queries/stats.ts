@@ -3,8 +3,13 @@ import {
   highlightedMilestone,
   peakActivityWindow,
 } from '@nowcoding/core';
-import { toLocalDateKey } from '@nowcoding/core/heatmap';
-import { and, desc, gte, sql } from 'drizzle-orm';
+import {
+  calendarDays,
+  calendarStart,
+  localHourOfDay,
+  toLocalDateKey,
+} from '@nowcoding/core/heatmap';
+import { and, desc, gte, lte, sql } from 'drizzle-orm';
 import type { Database } from '../client';
 import { buckets } from '../schema/buckets';
 import { sessions } from '../schema/sessions';
@@ -17,10 +22,9 @@ export interface PeriodStatsOptions {
 }
 
 export function periodStart(period: Period, now: Date = new Date(), timezone?: string): Date {
-  if (period === '1d' && timezone) return startOfLocalDayUtc(now, timezone);
-  const ms = { '1d': 1, '7d': 7, '30d': 30 }[period as '1d' | '7d' | '30d'];
-  if (ms === undefined) return new Date(0);
-  return new Date(now.getTime() - ms * 24 * 60 * 60 * 1000);
+  if (period === 'all') return new Date(0);
+  if (period === '1d' && !timezone) return new Date(now.getTime() - 86_400_000);
+  return calendarStart(now, Number.parseInt(period, 10), timezone);
 }
 
 export interface PeriodStats {
@@ -65,64 +69,22 @@ function bucketInteractionCount(row: {
   return toBigInt(row.totalTokens) > 0n ? 1 : 0;
 }
 
-function utcDateKey(value: Date | string): string {
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toISOString().slice(0, 10);
-}
-
-function utcHour(value: Date | string): number {
-  const date = value instanceof Date ? value : new Date(value);
-  return date.getUTCHours();
-}
-
-function startOfLocalDayUtc(now: Date, timezone: string): Date {
-  const [year, month, day] = toLocalDateKey(now, timezone).split('-').map(Number);
-  if (!year || !month || !day) {
-    throw new RangeError(`Unable to compute local day start for timezone ${timezone}`);
-  }
-
-  const localMidnightUtcGuess = Date.UTC(year, month - 1, day);
-  const firstOffset = timezoneOffsetMs(new Date(localMidnightUtcGuess), timezone);
-  const candidate = new Date(localMidnightUtcGuess - firstOffset);
-  const secondOffset = timezoneOffsetMs(candidate, timezone);
-  return new Date(localMidnightUtcGuess - secondOffset);
-}
-
-function timezoneOffsetMs(date: Date, timezone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
-  const value = (type: Intl.DateTimeFormatPartTypes) => {
-    const part = parts.find((item) => item.type === type)?.value;
-    if (!part) throw new RangeError(`Unable to compute timezone offset for ${timezone}`);
-    return Number(part);
-  };
-  const asUtc = Date.UTC(
-    value('year'),
-    value('month') - 1,
-    value('day'),
-    value('hour') % 24,
-    value('minute'),
-    value('second'),
-  );
-  return asUtc - date.getTime();
-}
-
 export async function getPeriodStats(
   db: Database,
   period: Period,
   options: PeriodStatsOptions = {},
 ): Promise<PeriodStats> {
-  const start = periodStart(period, options.now ?? new Date(), options.timezone);
-  const where = period === 'all' ? undefined : gte(buckets.bucketStart, start);
-  const sessionWhere = period === 'all' ? undefined : gte(sessions.lastMessageAt, start);
+  const now = options.now ?? new Date();
+  const zone = options.timezone ?? 'UTC';
+  const start = periodStart(period, now, options.timezone);
+  const where = and(
+    period === 'all' ? undefined : gte(buckets.bucketStart, start),
+    lte(buckets.bucketStart, now),
+  );
+  const sessionWhere = and(
+    period === 'all' ? undefined : gte(sessions.lastMessageAt, start),
+    lte(sessions.lastMessageAt, now),
+  );
 
   const totals = await db
     .select({
@@ -158,7 +120,7 @@ export async function getPeriodStats(
 
   const sparkline = await db
     .select({
-      date: sql<string>`to_char(${buckets.bucketStart} at time zone 'UTC', 'YYYY-MM-DD')`.as(
+      date: sql<string>`to_char(${buckets.bucketStart} at time zone ${zone}, 'YYYY-MM-DD')`.as(
         'date',
       ),
       tokens: sql<bigint>`coalesce(sum(${buckets.totalTokens}), 0)`.as('tokens'),
@@ -213,11 +175,11 @@ export async function getPeriodStats(
   let requestCount = 0n;
 
   for (const row of engagementRows) {
-    activeDates.add(utcDateKey(row.bucketStart));
+    activeDates.add(toLocalDateKey(row.bucketStart, zone));
     distinctSources.add(row.source);
     requestCount += toBigInt(row.requestCount);
 
-    const hour = utcHour(row.bucketStart);
+    const hour = localHourOfDay(row.bucketStart, zone);
     hourlyActivity[hour] = (hourlyActivity[hour] ?? 0) + bucketInteractionCount(row);
   }
 
@@ -240,6 +202,12 @@ export async function getPeriodStats(
     peakActivityActiveDays30d: activeDays,
   });
 
+  const daily = new Map(sparkline.map((r) => [r.date, BigInt(r.tokens ?? 0)]));
+  const dates =
+    period === 'all' || (period === '1d' && !options.timezone)
+      ? [...daily.keys()]
+      : calendarDays(now, Number.parseInt(period, 10), zone);
+
   return {
     period,
     totalTokens,
@@ -254,10 +222,10 @@ export async function getPeriodStats(
     topSource: bySource[0]?.source ?? null,
     modelDistribution: byModel.map((r) => ({ model: r.model, tokens: BigInt(r.tokens ?? 0) })),
     sourceDistribution: bySource.map((r) => ({ source: r.source, tokens: BigInt(r.tokens ?? 0) })),
-    sparkline: sparkline.map((r) => ({ date: r.date, tokens: BigInt(r.tokens ?? 0) })),
+    sparkline: dates.map((date) => ({ date, tokens: daily.get(date) ?? 0n })),
     timeSavedMinutes,
     peakActivity,
     milestone,
-    generatedAt: new Date().toISOString(),
+    generatedAt: now.toISOString(),
   };
 }

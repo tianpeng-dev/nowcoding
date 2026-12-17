@@ -34,7 +34,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", ".card-fonts/**"]
     },
     "dev": {
       "cache": false,
@@ -53,6 +53,19 @@
     },
     "clean": {
       "cache": false
+    },
+    "@nowcoding/db#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@nowcoding/badge#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "magpie-nowcoding#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/cloud/public/fonts/open/**"],
+      "outputs": ["dist/**"]
     }
   }
 }

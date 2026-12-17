@@ -66,3 +66,5 @@ export function allParsers(): BaseParser[] {
     new WindsurfParser(),
   ];
 }
+
+export { UsageFileCache } from './_base/usage-file-cache';

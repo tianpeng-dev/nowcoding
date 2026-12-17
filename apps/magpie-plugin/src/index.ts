@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { type IncomingMessage, createServer } from 'node:http';
+import { version } from '../package.json';
 import { createActions } from './actions';
+
+const health = `magpie-nowcoding/${version}`;
 
 async function readBody(req: IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -24,6 +27,10 @@ export async function start(port: number) {
   const assets = new Map([
     ['/app.js', 'text/javascript'],
     ['/style.css', 'text/css'],
+    ['/surface.css', 'text/css'],
+    ['/Geist-Regular.ttf', 'font/ttf'],
+    ['/Geist-SemiBold.ttf', 'font/ttf'],
+    ['/GeistMono-Regular.ttf', 'font/ttf'],
   ]);
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -38,7 +45,7 @@ export async function start(port: number) {
         return fail(403, 'Invalid host');
       const route = new URL(req.url ?? '/', origin).pathname;
       if (req.method === 'GET' && route === '/health') {
-        res.end('magpie-nowcoding/0.1.0');
+        res.end(health);
         return;
       }
       if (route.startsWith('/api/')) {
@@ -66,7 +73,7 @@ export async function start(port: number) {
         const template = await readFile(new URL('../ui/index.html', import.meta.url), 'utf8');
         res.setHeader(
           'Content-Security-Policy',
-          `default-src 'none'; script-src 'self' ${origin}; style-src 'self' ${origin}; connect-src 'self' ${origin}; base-uri 'none'; form-action 'none'; frame-ancestors 'self' wails: wails-localhost: http://localhost:* http://127.0.0.1:* https://localhost:*`,
+          `default-src 'none'; script-src 'self' ${origin}; style-src 'self' ${origin}; connect-src 'self' ${origin}; img-src data:; font-src 'self' ${origin}; base-uri 'none'; form-action 'none'; frame-ancestors 'self' wails: wails-localhost: http://localhost:* http://127.0.0.1:* https://localhost:*`,
         );
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.end(template.replace('__PAGE_TOKEN__', token));
@@ -75,7 +82,8 @@ export async function start(port: number) {
       const type = assets.get(route);
       if (!type) return fail(404, 'Not found');
       res.setHeader('Content-Type', `${type}; charset=utf-8`);
-      res.end(await readFile(new URL(`../ui${route}`, import.meta.url)));
+      const folder = route === '/surface.css' || route.endsWith('.ttf') ? '../dist' : '../ui';
+      res.end(await readFile(new URL(`${folder}${route}`, import.meta.url)));
     } catch (error) {
       fail(400, error instanceof Error ? error.message : String(error));
     }
@@ -96,7 +104,7 @@ export default {
         const response = await fetch(`http://127.0.0.1:${port}/health`, {
           signal: AbortSignal.timeout(1500),
         });
-        if ((await response.text()) === 'magpie-nowcoding/0.1.0') return;
+        if ((await response.text()) === health) return;
       }
       listening = undefined;
       throw error;

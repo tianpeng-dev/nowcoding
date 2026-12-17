@@ -135,6 +135,8 @@ export async function saveConfig(cfg: Config): Promise<void> {
 export interface SyncStateCache {
   version: 1;
   destination?: string;
+  lastSuccessTarget?: string;
+  lastErrorTarget?: string;
   snapshots?: Record<string, string>;
   lastError?: string | null;
   files: Record<string, { mtime: number; size: number }>;

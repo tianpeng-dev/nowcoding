@@ -1,0 +1,28 @@
+{
+  "id": "blueprint",
+  "name": {
+    "en": "Blueprint",
+    "zh-CN": "蓝图"
+  },
+  "description": {
+    "en": "An indigo drafting grid for your current work.",
+    "zh-CN": "用靛蓝底色和工程图网格展示近况。"
+  },
+  "author": "tianpeng-dev",
+  "license": "MIT",
+  "background": "#101d36",
+  "footerColor": "#c4d6fc",
+  "svg": [
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 330\">",
+    "<rect x=\"26\" y=\"24\" width=\"748\" height=\"269\" fill=\"#132747\" stroke=\"#456795\"/>",
+    "<path d=\"M26 93H774 M26 223H774 M458 223V293\" fill=\"none\" stroke=\"#456795\"/>",
+    "<path d=\"M18 24H34 M26 16V32 M766 24H782 M774 16V32 M18 293H34 M26 285V301 M766 293H782 M774 285V301\" stroke=\"#addcff\" fill=\"none\" stroke-width=\"2\"/>",
+    "<text x=\"50\" y=\"65\" font-family=\"monospace\" font-size=\"17\" fill=\"#a8dcff\">NOW / {{period}}</text>",
+    "<text x=\"748\" y=\"65\" font-family=\"monospace\" font-size=\"17\" fill=\"#dcf1ff\" text-anchor=\"end\">{{status}}</text>",
+    "<text x=\"48\" y=\"148\" font-size=\"34\" font-weight=\"700\" fill=\"#ffffff\">{{name}}</text>",
+    "<text x=\"50\" y=\"192\" font-size=\"21\" fill=\"#d1e8fc\">{{note}}</text>",
+    "<text x=\"50\" y=\"266\" font-family=\"monospace\" font-size=\"20\" fill=\"#c5e4ff\">{{tokens}} tokens</text>",
+    "<text x=\"487\" y=\"266\" font-family=\"monospace\" font-size=\"19\" fill=\"#c5e4ff\">{{active}}</text>",
+    "</svg>"
+  ]
+}

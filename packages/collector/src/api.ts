@@ -74,6 +74,7 @@ export async function postIngest(
   const useGzip = gzipped.byteLength < body.byteLength;
 
   const res = await fetch(endpointUrl(cfg, 'ingest'), {
+    signal: AbortSignal.timeout(45000),
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -141,15 +142,32 @@ export interface ServerSettings {
   uploadHostname: boolean;
   showCost: boolean;
   showLive: boolean;
+  timezone?: string;
+  paused?: boolean;
+  nowText?: string;
+  cardStyle?: string;
+  displayName?: string;
+  hasUsage?: boolean;
 }
 
 export async function fetchServerSettings(cfg: Config): Promise<ServerSettings | null> {
   const res = await fetch(endpointUrl(cfg, 'settings'), {
+    signal: AbortSignal.timeout(12000),
     headers: { Authorization: `Bearer ${cfg.apiToken}` },
   });
   if (!res.ok) throw new Error(`settings failed: ${res.status} ${res.statusText}`);
   const json = (await res.json()) as ServerSettings;
   return {
+    ...(cfg.mode === 'cloud'
+      ? {
+          timezone: typeof json.timezone === 'string' ? json.timezone : undefined,
+          paused: json.paused === true,
+          nowText: typeof json.nowText === 'string' ? json.nowText : undefined,
+          cardStyle: typeof json.cardStyle === 'string' ? json.cardStyle : undefined,
+          displayName: typeof json.displayName === 'string' ? json.displayName : undefined,
+          hasUsage: json.hasUsage === true,
+        }
+      : {}),
     uploadProject: json.uploadProject === true,
     uploadHostname: json.uploadHostname === true,
     showCost: json.showCost === true,

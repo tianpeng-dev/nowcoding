@@ -1,42 +1,41 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, test } from 'vitest';
-import { assertNoPrivateFeedFields } from '../lib/now-feed';
-import {
-  HOMEPAGE_PRIMARY_HEADLINE,
-  HOMEPAGE_SUBHEAD,
-  PRIVACY_PROMISES,
-  SHARE_DESTINATIONS,
-  SOCIAL_PROOF_SIGNALS,
-} from '../lib/social-positioning';
+import { publicBuilder } from '../lib/now-feed';
+import en from '../messages/en.json';
+import zh from '../messages/zh-CN.json';
 
 async function source(path: string): Promise<string> {
   return readFile(new URL(path, import.meta.url), 'utf8');
 }
 
 describe('cloud social presence positioning', () => {
-  test('uses the shared social-first homepage contract', () => {
-    expect(HOMEPAGE_PRIMARY_HEADLINE).toBe('headline');
-    expect(HOMEPAGE_SUBHEAD).toBe('description');
-    expect(SOCIAL_PROOF_SIGNALS).toContain('socialProof.signals.codingNow');
-    expect(SHARE_DESTINATIONS).toContain('socialProof.shareDestinations.githubReadme');
-    expect(PRIVACY_PROMISES[0]).toBe('socialProof.privacy.noPrivateContent');
-  });
-
-  test('homepage is the primary social surface without a separate now page CTA', async () => {
-    const page = await source('../app/page.tsx');
-
-    expect(page).toContain("t('headline')");
-    expect(page).toContain("t('cta.startBroadcasting')");
-    expect(page).not.toContain("t('cta.exploreLiveBuilders')");
-    expect(page).not.toContain('href="/now"');
-    expect(page).not.toContain("t('refactorCopy')");
-    expect(page).not.toContain("t('liveBuilders.sectionDescription')");
-    expect(page).toContain('loadLiveBuilderRows');
-    const liveBuildersIndex = page.indexOf("t('liveBuilders.label')");
-    const capabilitiesIndex = page.indexOf("t('capabilities.label')");
-    expect(liveBuildersIndex).toBeGreaterThanOrEqual(0);
-    expect(capabilitiesIndex).toBeGreaterThanOrEqual(0);
-    expect(liveBuildersIndex).toBeLessThan(capabilitiesIndex);
+  test('puts local preview and publishing ahead of discovery in both languages', async () => {
+    const [page, hero, discovery] = await Promise.all([
+      source('../app/page.tsx'),
+      source('../app/components/card-stage.tsx'),
+      source('../app/leaderboard/page.tsx'),
+    ]);
+    for (const copy of [en.studio, zh.studio]) {
+      for (const label of [
+        copy.headline,
+        copy.highlight,
+        copy.description,
+        copy.local,
+        copy.publish,
+        copy.share,
+        copy.create,
+        copy.copyGithub,
+      ]) {
+        expect(label.trim()).not.toBe('');
+      }
+    }
+    expect(page).toContain('<HomeIntro');
+    expect(page).not.toContain('loadLiveBuilderRows');
+    expect(page).toContain('MAGPIE_INSTALL');
+    expect(hero).toContain("t('create')");
+    expect(hero).toContain("'/onboarding'");
+    expect(hero).toContain('style');
+    expect(discovery).toContain('loadLiveBuilderRows');
   });
 
   test('standalone now pages redirect back to the homepage', async () => {
@@ -83,14 +82,15 @@ describe('cloud social presence positioning', () => {
   test('profile puts share actions before activity proof', async () => {
     const page = await source('../app/u/[username]/page.tsx');
 
-    expect(page).toContain("t('githubReadme')");
-    expect(page).toContain('X / Twitter');
-    expect(page).toContain("t('activityProof')");
-    const shareIndex = page.indexOf("t('share')");
-    const proofIndex = page.indexOf("t('activityProof')");
+    const actions = await source('../app/components/share-actions.tsx');
+    expect(actions).toContain("t('copyGithub')");
+    expect(actions).toContain('readmeCardMarkdown(card)');
+    expect(actions).toContain('X / Twitter');
+    expect(actions).toContain('LinkedIn');
+    const shareIndex = page.indexOf('<ShareActions');
+    const proofIndex = page.indexOf('<ActivityHistory');
     expect(shareIndex).toBeGreaterThanOrEqual(0);
-    expect(proofIndex).toBeGreaterThanOrEqual(0);
-    expect(shareIndex).toBeLessThan(proofIndex);
+    expect(proofIndex).toBeGreaterThan(shareIndex);
   });
 
   test('arena is framed as opt-in discovery with required filters', async () => {
@@ -115,19 +115,23 @@ describe('cloud social presence positioning', () => {
     expect(page).toContain("t('viewPublicPresence')");
   });
 
-  test('live feed rows reject path-like private project fields', () => {
-    expect(() =>
-      assertNoPrivateFeedFields({
-        username: 'peng',
-        displayName: 'Peng',
-        avatarUrl: null,
-        state: 'live',
-        source: 'codex',
-        project: '/Users/peng/secret',
-        streak: 1,
-        lastActiveAt: '2026-05-23',
-        profileHref: '/u/peng',
-      }),
-    ).toThrow('private_feed_field');
+  test('public discovery only returns allowlisted fields even if a query gains private columns', () => {
+    const row = {
+      username: 'reader',
+      display_name: null,
+      now_text: 'Working on docs',
+      at: '2026-05-23T17:28:30Z',
+      source: 'codex',
+      project: '/local/path',
+      hostname: 'secret',
+      tokenHash: 'secret',
+    };
+    expect(publicBuilder(row, new Date('2026-05-23T17:29:00Z'))).toEqual({
+      username: 'reader',
+      name: 'reader',
+      note: 'Working on docs',
+      source: 'codex',
+      live: true,
+    });
   });
 });

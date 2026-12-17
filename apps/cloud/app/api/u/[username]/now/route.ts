@@ -17,6 +17,6 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   return NextResponse.json(await getProfileNow(user), {
-    headers: { 'Cache-Control': 'public, max-age=30' },
+    headers: { 'Cache-Control': 'no-store' },
   });
 }

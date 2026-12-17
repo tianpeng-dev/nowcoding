@@ -1,7 +1,7 @@
+import { repositorySvgLink } from '@nowcoding/badge';
 import {
   formatTokenTotal,
-  getProfileNow,
-  getProfileStats,
+  getProfileSnapshot,
   getPublicProfileUser,
 } from '../../../../../lib/profile-data';
 import { escapeSvgText, svgResponse } from '../../../../../lib/profile-svg';
@@ -34,10 +34,12 @@ function renderBadge(label: string, value: string): string {
   const width = labelWidth + valueWidth;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="28" role="img" aria-label="${safeLabel}: ${safeValue}">
-  <rect width="${labelWidth}" height="28" fill="#24292f"/>
-  <rect x="${labelWidth}" width="${valueWidth}" height="28" fill="#0969da"/>
+  ${repositorySvgLink(`
+  <rect width="${labelWidth}" height="28" fill="#192e27"/>
+  <rect x="${labelWidth}" width="${valueWidth}" height="28" fill="#176044"/>
   <text x="${labelWidth / 2}" y="18" fill="#fff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" text-anchor="middle">${safeLabel}</text>
   <text x="${labelWidth + valueWidth / 2}" y="18" fill="#fff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle">${safeValue}</text>
+  `)}
 </svg>`;
 }
 
@@ -55,11 +57,10 @@ export async function GET(_request: Request, context: RouteContext) {
     return new Response('Not found', { status: 404 });
   }
 
-  const stats = await getProfileStats(
+  const { stats, now } = await getProfileSnapshot(
     user,
     badgeType === 'total' || badgeType === 'model' ? 'all' : '7d',
   );
-  const now = badgeType === 'today' || badgeType === 'live' ? await getProfileNow(user) : null;
 
   const valueByType: Record<ProfileBadgeType, string> = {
     today: `${formatTokenTotal(now?.todayTokens ?? '0')} tokens`,
@@ -67,7 +68,7 @@ export async function GET(_request: Request, context: RouteContext) {
     total: `${formatTokenTotal(stats.totalTokens)} tokens`,
     model: stats.topModel ?? 'none',
     streak: `${stats.streak.toLocaleString('en-US')} days`,
-    live: now?.status ?? 'offline',
+    live: user.showLive === false ? 'private' : (now?.status ?? 'offline'),
   };
 
   return svgResponse(renderBadge(badgeType, valueByType[badgeType]));

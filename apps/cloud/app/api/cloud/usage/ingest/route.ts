@@ -153,61 +153,63 @@ export async function POST(request: NextRequest) {
 
   const sessionRows = toSessionRows(parsed.data.sessions, device, hostname);
 
-  await db
-    .update(devices)
-    .set({ lastSeenAt: now, updatedAt: now })
-    .where(eq(devices.id, device.id));
+  // Advance the profile revision only once all activity from this batch is committed.
+  await db.transaction(async (tx) => {
+    if (bucketRows.length > 0) {
+      await tx
+        .insert(usageBuckets)
+        .values(bucketRows)
+        .onConflictDoUpdate({
+          target: [
+            usageBuckets.userId,
+            usageBuckets.deviceId,
+            usageBuckets.source,
+            usageBuckets.model,
+            usageBuckets.project,
+            usageBuckets.bucketStart,
+            usageBuckets.hostname,
+          ],
+          set: {
+            promptTokens: sql`excluded.prompt_tokens`,
+            completionTokens: sql`excluded.completion_tokens`,
+            totalTokens: sql`excluded.total_tokens`,
+            requestCount: sql`excluded.request_count`,
+            costUsd: sql`excluded.cost_usd`,
+            excludedFromArenaAt: sql`excluded.excluded_from_arena_at`,
+          },
+        });
+    }
 
-  if (bucketRows.length > 0) {
-    await db
-      .insert(usageBuckets)
-      .values(bucketRows)
-      .onConflictDoUpdate({
-        target: [
-          usageBuckets.userId,
-          usageBuckets.deviceId,
-          usageBuckets.source,
-          usageBuckets.model,
-          usageBuckets.project,
-          usageBuckets.bucketStart,
-          usageBuckets.hostname,
-        ],
-        set: {
-          promptTokens: sql`excluded.prompt_tokens`,
-          completionTokens: sql`excluded.completion_tokens`,
-          totalTokens: sql`excluded.total_tokens`,
-          requestCount: sql`excluded.request_count`,
-          costUsd: sql`excluded.cost_usd`,
-          excludedFromArenaAt: sql`excluded.excluded_from_arena_at`,
-        },
-      });
-  }
+    if (sessionRows.length > 0) {
+      await tx
+        .insert(usageSessions)
+        .values(sessionRows)
+        .onConflictDoUpdate({
+          target: [
+            usageSessions.userId,
+            usageSessions.deviceId,
+            usageSessions.sessionHash,
+            usageSessions.source,
+            usageSessions.hostname,
+          ],
+          set: {
+            project: sql`excluded.project`,
+            firstMessageAt: sql`least(${usageSessions.firstMessageAt}, excluded.first_message_at)`,
+            lastMessageAt: sql`greatest(${usageSessions.lastMessageAt}, excluded.last_message_at)`,
+            durationSeconds: sql`greatest(${usageSessions.durationSeconds}, excluded.duration_seconds)`,
+            activeSeconds: sql`greatest(${usageSessions.activeSeconds}, excluded.active_seconds)`,
+            messageCount: sql`greatest(${usageSessions.messageCount}, excluded.message_count)`,
+            userMessageCount: sql`greatest(${usageSessions.userMessageCount}, excluded.user_message_count)`,
+            userPromptHours: sql`case when excluded.last_message_at >= ${usageSessions.lastMessageAt} then excluded.user_prompt_hours else ${usageSessions.userPromptHours} end`,
+          },
+        });
+    }
 
-  if (sessionRows.length > 0) {
-    await db
-      .insert(usageSessions)
-      .values(sessionRows)
-      .onConflictDoUpdate({
-        target: [
-          usageSessions.userId,
-          usageSessions.deviceId,
-          usageSessions.sessionHash,
-          usageSessions.source,
-          usageSessions.hostname,
-        ],
-        set: {
-          project: sql`excluded.project`,
-          firstMessageAt: sql`least(${usageSessions.firstMessageAt}, excluded.first_message_at)`,
-          lastMessageAt: sql`greatest(${usageSessions.lastMessageAt}, excluded.last_message_at)`,
-          durationSeconds: sql`greatest(${usageSessions.durationSeconds}, excluded.duration_seconds)`,
-          activeSeconds: sql`greatest(${usageSessions.activeSeconds}, excluded.active_seconds)`,
-          messageCount: sql`greatest(${usageSessions.messageCount}, excluded.message_count)`,
-          userMessageCount: sql`greatest(${usageSessions.userMessageCount}, excluded.user_message_count)`,
-          userPromptHours: sql`case when excluded.last_message_at >= ${usageSessions.lastMessageAt} then excluded.user_prompt_hours else ${usageSessions.userPromptHours} end`,
-        },
-      });
-  }
-
+    await tx
+      .update(devices)
+      .set({ lastSeenAt: now, updatedAt: sql`clock_timestamp()` })
+      .where(eq(devices.id, device.id));
+  });
   return NextResponse.json({
     received: {
       buckets: parsed.data.buckets.length,

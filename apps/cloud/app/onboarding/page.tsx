@@ -1,235 +1,198 @@
+import { MAGPIE_INSTALL, readmeCardMarkdown } from '@nowcoding/badge';
+import { cardStyles, resolveStyle } from '@nowcoding/badge/card';
 import { getCloudUrl } from '@nowcoding/cloud-core';
-import type { Route } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { cookies } from 'next/headers';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '../../i18n/navigation';
-import {
-  GITHUB_IDENTITY_COOKIE,
-  getCurrentBrowserUserReadOnlyFromCookie,
-  githubSignInHref,
-} from '../../lib/browser-session';
+import { resolveAppLocale } from '../../i18n/routing';
+import { currentBrowserAccount, githubSignInHref } from '../../lib/browser-session';
 import { loadOnboardingData } from '../../lib/onboarding-data';
+import { buildCardShareUrls } from '../../lib/profile-urls';
+import { Arrow } from '../components/brand';
 import CloudNav from '../components/cloud-nav';
 import CopyLinkButton from './copy-link-button';
 import { joinArenaFromOnboarding, leaveArenaFromOnboarding } from './onboarding-actions';
 
 export const dynamic = 'force-dynamic';
+const magpieCommand = 'magpie plugin add npm:magpie-nowcoding';
+const cliCommands = 'npm install -g nowcoding\nnowcoding login\nnowcoding sync';
 
-// 测试边界保留文案锚点：Device / First sync / Arena / Profile / Automatic sync / Enabled / Not enabled yet
-type OnboardingPageProps = {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-};
-
-function formatDate(value: Date | null | undefined, emptyLabel: string): string {
-  if (!value) {
-    return emptyLabel;
-  }
-
-  return new Intl.DateTimeFormat('en', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(value);
-}
-
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat('en').format(value);
-}
-
-function statusMessage(
-  status: string | string[] | undefined,
-  t: Awaited<ReturnType<typeof getTranslations>>,
-): string | null {
-  const value = Array.isArray(status) ? status[0] : status;
-
-  if (value === 'arena-joined') {
-    return t('arenaJoined');
-  }
-
-  if (value === 'arena-left') {
-    return t('arenaLeft');
-  }
-
-  if (value === 'sign-in-required') {
-    return t('signInRequiredStatus');
-  }
-
-  return null;
-}
-
-export default async function OnboardingPage({ searchParams }: OnboardingPageProps) {
-  const t = await getTranslations('onboarding');
-  const cookieStore = await cookies();
-  const currentUser = await getCurrentBrowserUserReadOnlyFromCookie(
-    cookieStore.get(GITHUB_IDENTITY_COOKIE)?.value,
-  );
-  const params = await searchParams;
-  const notice = statusMessage(params?.status, t);
-
-  if (!currentUser) {
-    return (
-      <main className="shell onboarding-layout">
-        <CloudNav note={t('title')} signInReturnTo="/onboarding" />
-        <header className="onboarding-header">
-          <p className="eyebrow">{t('title')}</p>
-          <h1>{t('headline')}</h1>
-          <p className="lead">{t('description')}</p>
-          <a className="button primary" href={githubSignInHref('/onboarding')}>
-            {t('signInWithGitHub')}
-          </a>
-        </header>
-      </main>
-    );
-  }
-
-  const username =
-    currentUser.user.username ?? currentUser.user.githubLogin ?? currentUser.identity.githubLogin;
-  const data = await loadOnboardingData(currentUser.user.id, username, undefined, getCloudUrl());
-
+export default async function OnboardingPage({
+  searchParams,
+}: { searchParams: Promise<{ style?: string; status?: string }> }) {
+  const [t, s, locale, params, current] = await Promise.all([
+    getTranslations('onboarding'),
+    getTranslations('studio'),
+    getLocale(),
+    searchParams,
+    currentBrowserAccount(),
+  ]);
+  const user = current?.user;
+  const username = user?.username ?? current?.identity.githubLogin ?? '';
+  const data = user
+    ? await loadOnboardingData(user.id, username, undefined, getCloudUrl(), user.timezone ?? 'UTC')
+    : null;
+  const style = resolveStyle(params?.style, user?.cardStyle);
+  const language = resolveAppLocale(locale);
+  const styleName = cardStyles.find((item) => item.id === style)?.name[language] ?? style;
+  const links = buildCardShareUrls(username, style);
+  const paused = !!(user?.profilePausedAt || user?.hiddenAt);
+  const ready = !!(data?.usage.hasUsage || user?.nowText) && !paused;
+  const copy = { copiedLabel: s('copied'), failedLabel: s('copyManually') };
+  const back = `${language === 'zh-CN' ? '/zh-CN' : ''}/onboarding?style=${style}`;
   return (
-    <main className="shell onboarding-layout">
-      <CloudNav active="account" note={t('title')} signInReturnTo="/onboarding" />
-
-      <header className="onboarding-header">
-        <div>
-          <p className="eyebrow">{t('title')}</p>
-          <h1>{t('headline')}</h1>
-          <p className="lead">
-            {t('description')} @{username}
-          </p>
-        </div>
-        <Link className="button secondary" href="/account/settings">
-          {t('accountSettings')}
-        </Link>
-      </header>
-
-      {notice ? <p className="notice">{notice}</p> : null}
-
-      <div className="onboarding-grid">
-        <section className="onboarding-panel" aria-labelledby="device-heading">
-          <div className="panel-heading">
-            <h2 id="device-heading">{t('device')}</h2>
-            <span className={`status-badge ${data.device ? 'active' : 'revoked'}`}>
-              {data.device ? t('connected') : t('missing')}
-            </span>
+    <main className="shell">
+      <CloudNav hideLogin active="account" signInReturnTo="/onboarding" />
+      <div className="onboarding">
+        <header className="page-head">
+          <div>
+            <p className="eyebrow">{user ? `@${username}` : s('category')}</p>
+            <h1>{paused ? s('paused') : ready ? s('manage') : s('createHeading')}</h1>
+            <p className="lead">
+              {paused ? s('pauseHelp') : ready ? s('styleHint') : s('setupDescription')}
+            </p>
           </div>
-          <dl className="onboarding-facts">
-            <div>
-              <dt>{t('name')}</dt>
-              <dd>{data.device?.name ?? t('noActiveCliDevice')}</dd>
+        </header>
+        <section className="split">
+          <div className="stack">
+            <img
+              alt={ready ? s('preview') : s('sampleAlt')}
+              src={ready ? links.card : `/cards/preview/${style}`}
+              width="800"
+              height="330"
+              className="preview"
+            />
+            <div className="row spread">
+              <div className="tabs" aria-label={s('styles')}>
+                {cardStyles.map((item) => (
+                  <Link
+                    className="tab"
+                    key={item.id}
+                    href={{ pathname: '/onboarding', query: { style: item.id } }}
+                    scroll={false}
+                    aria-current={item.id === style ? 'page' : undefined}
+                  >
+                    {item.name[language]}
+                  </Link>
+                ))}
+              </div>
+              {!ready ? <span className="caption">{s('sample')}</span> : null}
             </div>
-            <div>
-              <dt>{t('host')}</dt>
-              <dd>{data.device?.hostname ?? t('unknown')}</dd>
-            </div>
-            <div>
-              <dt>{t('cli')}</dt>
-              <dd>{data.device?.cliVersion ?? t('unknown')}</dd>
-            </div>
-            <div>
-              <dt>{t('lastSeen')}</dt>
-              <dd>{formatDate(data.device?.lastSeenAt, t('notSeenYet'))}</dd>
-            </div>
-          </dl>
+          </div>
+          <div className="stack">
+            {ready ? (
+              <div className="stack">
+                <h2>{s('shareTitle')}</h2>
+                <div className="row">
+                  <CopyLinkButton
+                    {...copy}
+                    label={s('copyGithub')}
+                    primary
+                    value={readmeCardMarkdown(links.card)}
+                  />
+                  <Link className="button" href={{ pathname: `/u/${username}`, query: { style } }}>
+                    {s('openProfile')}
+                  </Link>
+                </div>
+                <p className="help">{s('readmeHint')}</p>
+              </div>
+            ) : paused ? null : (
+              <>
+                <ol className="setup-list">
+                  <li>{s('setupTools')}</li>
+                  <li>{s('setupSync')}</li>
+                  <li>{s('setupCopy', { style: styleName })}</li>
+                </ol>
+                <div className="row">
+                  <a className="button primary" href={MAGPIE_INSTALL}>
+                    {s('install')} <Arrow external />
+                  </a>
+                  <span className="help">{s('anonymous')}</span>
+                </div>
+                <p className="help">{s('privacyHelp')}</p>
+              </>
+            )}
+            {current ? (
+              <Link
+                className="quiet-link"
+                href={{ pathname: '/account/settings', query: { style } }}
+              >
+                {s('customize')} <Arrow />
+              </Link>
+            ) : (
+              <div className="row">
+                <span className="help">{s('already')}</span>
+                <a className="link" href={githubSignInHref(back)}>
+                  {s('signIn')}
+                </a>
+              </div>
+            )}
+          </div>
         </section>
-
-        <section className="onboarding-panel" aria-labelledby="sync-heading">
-          <div className="panel-heading">
-            <h2 id="sync-heading">{t('firstSync')}</h2>
-            <span className={`status-badge ${data.usage.hasUsage ? 'active' : 'revoked'}`}>
-              {data.usage.hasUsage ? t('received') : t('pending')}
-            </span>
-          </div>
-          <dl className="onboarding-facts">
-            <div>
-              <dt>{t('latestSync')}</dt>
-              <dd>{formatDate(data.usage.latestSyncAt, t('notSeenYet'))}</dd>
+        {data ? (
+          <section className="onboard-details stack">
+            <div className="row spread">
+              <h2>{s('technical')}</h2>
+              <Link className="link" href="/account/devices">
+                {t('device')}
+              </Link>
             </div>
-            <div>
-              <dt>{t('tokens7d')}</dt>
-              <dd>{formatNumber(data.usage.totalTokens7d)}</dd>
+            <dl className="profile-facts">
+              <div>
+                <dt>{t('device')}</dt>
+                <dd>{data.device?.name ?? t('missing')}</dd>
+              </div>
+              <div>
+                <dt>{t('firstSync')}</dt>
+                <dd>{data.usage.hasUsage ? t('received') : t('pending')}</dd>
+              </div>
+              <div>
+                <dt>{t('tokens7d')}</dt>
+                <dd>{data.usage.totalTokens7d.toLocaleString(locale)}</dd>
+              </div>
+              <div>
+                <dt>{t('automaticSync')}</dt>
+                <dd>{data.automaticSync.enabled ? t('enabled') : t('notEnabledYet')}</dd>
+              </div>
+            </dl>
+            <div className="row spread">
+              <div>
+                <h3>
+                  {t('arena')} · {data.arena.joined ? t('joined') : t('notJoined')}
+                </h3>
+                <p className="help">{t('arenaHelp')}</p>
+              </div>
+              <form action={data.arena.joined ? leaveArenaFromOnboarding : joinArenaFromOnboarding}>
+                <input name="style" type="hidden" value={style} />
+                <button className="button" type="submit">
+                  {data.arena.joined ? t('leaveArena') : t('joinArena')}
+                </button>
+              </form>
             </div>
-            <div>
-              <dt>{t('requests7d')}</dt>
-              <dd>{formatNumber(data.usage.requestCount7d)}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="onboarding-panel" aria-labelledby="arena-heading">
-          <div className="panel-heading">
-            <h2 id="arena-heading">{t('arena')}</h2>
-            <span className={`status-badge ${data.arena.joined ? 'active' : 'revoked'}`}>
-              {data.arena.joined ? t('joined') : t('notJoined')}
-            </span>
-          </div>
-          <p className="help">{t('arenaHelp')}</p>
-          {data.arena.joined ? (
-            <form action={leaveArenaFromOnboarding}>
-              <button className="button secondary" type="submit">
-                {t('leaveArena')}
-              </button>
-            </form>
-          ) : (
-            <form action={joinArenaFromOnboarding}>
-              <button className="button primary" type="submit">
-                {t('joinArena')}
-              </button>
-            </form>
-          )}
-        </section>
-
-        <section className="onboarding-panel" aria-labelledby="profile-heading">
-          <div className="panel-heading">
-            <h2 id="profile-heading">{t('profile')}</h2>
-            <Link className="button secondary" href={data.links.profile as Route}>
-              {t('open')}
-            </Link>
-          </div>
-          <div className="link-copy-list">
-            <div>
-              <span>{t('profile')}</span>
-              <code>{data.links.profile}</code>
-              <CopyLinkButton value={data.links.profile} />
-            </div>
-            <div>
-              <span>{t('card')}</span>
-              <code>{data.links.card}</code>
-              <CopyLinkButton value={data.links.card} />
-            </div>
-            {Object.entries(data.links.badges).map(([type, href]) => (
-              <div key={type}>
-                <span>{type}</span>
-                <code>{href}</code>
-                <CopyLinkButton value={href} />
+            {params.status === 'arena-joined' || params.status === 'arena-left' ? (
+              <output className="notice">
+                {params.status === 'arena-joined' ? t('arenaJoined') : t('arenaLeft')}
+              </output>
+            ) : null}
+          </section>
+        ) : null}
+        <details className="history">
+          <summary>{s('terminal')}</summary>
+          <div className="stack">
+            {[
+              [s('fallback'), magpieCommand],
+              [s('cli'), cliCommands],
+              [t('automaticSync'), 'nowcoding daemon install\nnowcoding daemon start'],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <h3>{label}</h3>
+                <div className="row spread command">
+                  <pre>{value}</pre>
+                  <CopyLinkButton {...copy} label={s('copy')} value={value ?? ''} />
+                </div>
               </div>
             ))}
           </div>
-        </section>
-
-        <section className="onboarding-panel" aria-labelledby="automatic-sync-heading">
-          <div className="panel-heading">
-            <h2 id="automatic-sync-heading">{t('automaticSync')}</h2>
-            <span className={`status-badge ${data.automaticSync.enabled ? 'active' : 'revoked'}`}>
-              {data.automaticSync.enabled ? t('enabled') : t('notEnabledYet')}
-            </span>
-          </div>
-          {data.automaticSync.enabled ? (
-            <dl className="onboarding-facts">
-              <div>
-                <dt>{t('reported')}</dt>
-                <dd>{data.automaticSync.reportedAt ?? t('recently')}</dd>
-              </div>
-            </dl>
-          ) : (
-            <>
-              <p className="help">{t('automaticSyncHelp')}</p>
-              <div className="command-stack">
-                <code>nowcoding daemon install</code>
-                <code>nowcoding daemon start</code>
-              </div>
-            </>
-          )}
-        </section>
+        </details>
       </div>
     </main>
   );

@@ -2,17 +2,21 @@
 
 [English](README.md) · [简体中文](README_zh.md) · [NowCoding Cloud](https://nowcoding.cc)
 
-NowCoding reads usage from your local AI coding tools and turns it into a public profile, an SVG card for GitHub, and an image for social sharing. Track tokens, estimated cost, top models, and coding streaks.
+Put what you’re building on GitHub. NowCoding turns local AI coding activity into a profile card that updates when you sync. Add a short note, share your weekly rhythm, or keep the preview on your device.
 
-[![Live NowCoding activity card for tianpeng-dev](https://nowcoding.cc/u/tianpeng-dev/card.svg?v=20261120)](https://nowcoding.cc/u/tianpeng-dev)
+**[Open in Magpie](https://usemagpie.ai/p/magpie-nowcoding)** · [Live profile](https://nowcoding.cc/u/tianpeng-dev) · [Browse styles](https://nowcoding.cc/cards)
+
+[![Example NowCoding profile card](docs/assets/nowcoding.svg)](https://github.com/tianpeng-dev/nowcoding)
+
+The preview uses sample data. [View the live SVG](https://nowcoding.cc/u/tianpeng-dev/card.svg)
 
 ## Get started
 
 ### Magpie
 
-1. Install NowCoding in Magpie 0.1.4079 or later with the command below.
-2. Open **NowCoding** in the sidebar. Select the tools you want to read and save your selection to see local usage.
-3. To publish a profile, open **Sync & Devices** (同步与设备), sign in with GitHub, and sync the selected tools.
+1. Open the [NowCoding listing](https://usemagpie.ai/p/magpie-nowcoding) in Magpie 0.1.4079 or later, or use the command below.
+2. Open **NowCoding** in the sidebar. Choose which tools it can read and preview your card locally without an account.
+3. Pick a style in **My card** (我的卡片). When ready, connect with GitHub, confirm the sync, and copy the README snippet. Joining the leaderboard is optional.
 
 ```sh
 magpie plugin add npm:magpie-nowcoding
@@ -50,6 +54,10 @@ GitHub caches README images, so the card may refresh after the public profile do
 NowCoding supports Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, OpenCode, and other tools with local usage records. [Full list and supported log formats](docs/parsers.md)
 
 The Magpie panel can display usage locally. When you sync, NowCoding uploads aggregated usage and hashed session statistics. Prompts, replies, source files, and credentials stay on your device. Project names and hostnames follow your privacy settings. Joining the public leaderboard is optional. [Cloud and device authorization](docs/cloud.md) · [Security](SECURITY.md)
+
+[Account settings](https://nowcoding.cc/account/settings) let you write a note, choose a time zone, hide live status, or pause your public profile, cards, badges, and statistics. Third-party caches may retain previous images. Seven days includes today in your profile time zone. Local cost estimates show the share of usage with known pricing.
+
+[Contribute a card style](docs/card-templates.md) through a reviewed GitHub pull request.
 
 ## Self-host NowCoding
 

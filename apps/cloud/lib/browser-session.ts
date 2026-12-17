@@ -7,6 +7,8 @@ import {
 } from '@nowcoding/cloud-core';
 import { type Database, getDb, users } from '@nowcoding/cloud-db';
 import { eq } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { GITHUB_IDENTITY_COOKIE, reserveGitHubUser } from '../app/api/auth/_shared';
 
 export const BROWSER_SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
@@ -18,6 +20,12 @@ export type BrowserAccount = {
   githubLogin: string | null;
   displayName: string | null;
   avatarUrl: string | null;
+  timezone?: string | null;
+  hiddenAt?: Date | null;
+  profilePausedAt?: Date | null;
+  showLive?: boolean;
+  cardStyle?: string;
+  nowText?: string | null;
 };
 
 export type CurrentBrowserUser = {
@@ -105,6 +113,12 @@ export async function getCurrentBrowserUserReadOnlyFromCookie(
       githubLogin: users.githubLogin,
       displayName: users.displayName,
       avatarUrl: users.avatarUrl,
+      timezone: users.timezone,
+      hiddenAt: users.hiddenAt,
+      profilePausedAt: users.profilePausedAt,
+      showLive: users.showLive,
+      cardStyle: users.cardStyle,
+      nowText: users.nowText,
     })
     .from(users)
     .where(eq(users.githubId, identity.githubId))
@@ -127,3 +141,8 @@ export function githubSignInHref(returnTo = '/'): string {
 }
 
 export { GITHUB_IDENTITY_COOKIE };
+
+export const currentBrowserAccount = cache(async () => {
+  const jar = await cookies();
+  return getCurrentBrowserUserReadOnlyFromCookie(jar.get(GITHUB_IDENTITY_COOKIE)?.value);
+});

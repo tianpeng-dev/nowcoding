@@ -2,17 +2,21 @@
 
 [English](README.md) · [简体中文](README_zh.md) · [NowCoding Cloud](https://nowcoding.cc)
 
-NowCoding 读取本机 AI 编程工具的用量，展示 Token、估算费用、常用模型和连续活跃天数，并生成公开主页、GitHub SVG 卡片和社交分享图片。
+把你此刻在做的事放上 GitHub。NowCoding 将本机 AI 编程活动变成一张随同步更新的名片。你可以写一句近况、展示七天节奏，也可以只在本机预览。
 
-[![tianpeng-dev 的 NowCoding 活动卡片](https://nowcoding.cc/u/tianpeng-dev/card.svg?v=20261120)](https://nowcoding.cc/u/tianpeng-dev)
+**[在 Magpie 中安装](https://usemagpie.ai/p/magpie-nowcoding)** · [查看实时主页](https://nowcoding.cc/zh-CN/u/tianpeng-dev) · [挑选样式](https://nowcoding.cc/zh-CN/cards)
+
+[![NowCoding 编程名片示例](docs/assets/nowcoding.svg)](https://github.com/tianpeng-dev/nowcoding)
+
+上图使用示例数据。[查看实时 SVG](https://nowcoding.cc/u/tianpeng-dev/card.svg)
 
 ## 快速开始
 
 ### Magpie
 
-1. 使用 Magpie 0.1.4079 或更高版本，在终端执行下方命令安装 NowCoding。
-2. 打开侧栏的 **NowCoding**，选择允许读取的工具并保存，即可查看本机用量。
-3. 如需创建公开主页，打开「同步与设备」，用 GitHub 登录，再同步选中的工具。
+1. 在 Magpie 0.1.4079 或更高版本中打开 [NowCoding 安装页](https://usemagpie.ai/p/magpie-nowcoding)，也可以使用下方命令。
+2. 在侧栏打开 **NowCoding**，选择允许读取的工具，先在本机预览卡片。无需账号。
+3. 在「我的卡片」选择样式。决定公开时，用 GitHub 连接设备，确认同步，再复制 README 代码。加入排行榜需要单独选择。
 
 ```sh
 magpie plugin add npm:magpie-nowcoding
@@ -50,6 +54,10 @@ GitHub 会缓存 README 图片，卡片的刷新时间可能晚于公开主页�
 支持 Claude Code、Codex、Gemini CLI、GitHub Copilot CLI、OpenCode 等有本地用量记录的工具。[完整工具清单与日志格式](docs/parsers.md)
 
 Magpie 面板可在本机查看用量。启用同步时，NowCoding 上传用量汇总和基于哈希的会话统计。提示词、回复、源码和凭据保留在本机。项目名与主机名按隐私设置处理，公开排行榜可自行选择是否加入。[Cloud 与设备授权](docs/cloud.md) · [安全说明](SECURITY.md)
+
+[账号设置](https://nowcoding.cc/zh-CN/account/settings)里可以写近况、选择时区、关闭实时状态或暂停公开。暂停后，源站不再提供主页、卡片、徽章和公开统计。第三方平台可能暂时保留缓存。七天用量含今天，按账号时区计算。费用只在本机按已知价格估算，缺少价格时会标明覆盖范围。
+
+想贡献一款样式？[查看模板规范与审核流程](docs/card-templates.md)。
 
 ## 自托管
 

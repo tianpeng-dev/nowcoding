@@ -1,5 +1,13 @@
 # Changelog
 
+## NowCoding cards and Magpie 0.2.0
+
+- Preview selected tools locally, connect a device, and explicitly confirm the first sync. Share a verified public card or keep everything local.
+- Publish a short note, set a profile time zone, hide live activity, or pause the profile and every public image. Leaderboard participation remains opt-in.
+- Share the same Now, Blueprint or Field notes design in GitHub Markdown, SVG and 1200 × 630 PNG. Community templates go through pull request review.
+- Deduplicate repeated Codex and Claude Code usage events. Show local calendar days and separate unknown prices from estimated charges.
+- Cloud operators must apply `0007_profile_publishing.sql` before upgrading. See the [deployment guide](docs/cloud-deploy.md).
+
 ## [Unreleased] — v1.0.0-alpha
 
 The original internal alpha roadmap shipped as a single milestone covering W1

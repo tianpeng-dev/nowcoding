@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm --filter @nowcoding/cloud build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "outputDirectory": "apps/cloud/.next",
+  "framework": "nextjs",
+  "regions": ["iad1"],
+  "crons": []
+}

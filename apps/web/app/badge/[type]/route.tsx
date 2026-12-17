@@ -4,6 +4,7 @@ import { liveBadgeData } from '@/lib/live-badge';
 import { toPublicNowResponse } from '@/lib/now-response';
 import { formatSafeTokens } from '@/lib/public-surface';
 import { streakBadgeData } from '@/lib/streak-badge';
+import { escapeSvgText as escapeXml, repositorySvgLink, svgResponse } from '@nowcoding/badge';
 import type { LiveStatus } from '@nowcoding/core/schemas';
 import { type Period, getDb, getNowActivity, getPeriodStats, getStreak } from '@nowcoding/db';
 import { type NextRequest, NextResponse } from 'next/server';
@@ -92,6 +93,7 @@ function renderBadge({ label, value, theme }: BadgeData): string {
   <clipPath id="round">
     <rect width="${total}" height="22" rx="4"/>
   </clipPath>
+  ${repositorySvgLink(`
   <g clip-path="url(#round)">
     <rect width="${labelWidth}" height="22" fill="${accent}"/>
     <rect x="${labelWidth}" width="${valueWidth}" height="22" fill="${bg}"/>
@@ -103,23 +105,6 @@ function renderBadge({ label, value, theme }: BadgeData): string {
   <g fill="${fg}" font-family="ui-sans-serif,system-ui,Helvetica,Arial,sans-serif" font-size="11">
     <text x="${labelWidth + valueWidth / 2}" y="15" text-anchor="middle">${escapeXml(value)}</text>
   </g>
+  `)}
 </svg>`;
-}
-
-function escapeXml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function svgResponse(svg: string): Response {
-  return new Response(svg, {
-    status: 200,
-    headers: {
-      'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=300',
-    },
-  });
 }

@@ -1,6 +1,8 @@
-import { getDb, leaderboardEntries, users } from '@nowcoding/cloud-db';
+import { sourceName } from '@nowcoding/badge/card';
 import { leaderboardQuerySchema } from '@nowcoding/core/cloud';
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { readLeaderboard } from '../../lib/leaderboard-data';
+import { loadLiveBuilderRows } from '../../lib/now-feed';
+
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '../../i18n/navigation';
@@ -12,77 +14,9 @@ type LeaderboardPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type LeaderboardEntry = {
-  rank: number;
-  username: string;
-  avatarUrl: string | null;
-  publicValue: string;
-};
-
-function firstSearchParam(value: string | string[] | undefined): string | null {
-  return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
-}
-
-async function loadLeaderboard(params: Record<string, string | string[] | undefined>): Promise<{
-  range: string;
-  scope: string;
-  metric: string;
-  entries: LeaderboardEntry[];
-}> {
-  const parsed = leaderboardQuerySchema.parse({
-    range: firstSearchParam(params.range) ?? undefined,
-    scope: firstSearchParam(params.scope) ?? undefined,
-    metric: firstSearchParam(params.metric) ?? undefined,
-  });
-  const db = getDb();
-  const [latest] = await db
-    .select({
-      generatedAt: sql<string>`max(${leaderboardEntries.generatedAt})::text`,
-    })
-    .from(leaderboardEntries)
-    .where(
-      and(
-        eq(leaderboardEntries.range, parsed.range),
-        eq(leaderboardEntries.scope, parsed.scope),
-        eq(leaderboardEntries.metric, parsed.metric),
-        isNull(leaderboardEntries.excludedAt),
-      ),
-    );
-  const generatedAt = latest?.generatedAt ? new Date(latest.generatedAt) : null;
-  const rows = generatedAt
-    ? await db
-        .select({
-          rank: leaderboardEntries.rank,
-          username: users.username,
-          avatarUrl: users.avatarUrl,
-          publicValue: leaderboardEntries.publicValue,
-        })
-        .from(leaderboardEntries)
-        .innerJoin(users, eq(users.id, leaderboardEntries.userId))
-        .where(
-          and(
-            eq(leaderboardEntries.range, parsed.range),
-            eq(leaderboardEntries.scope, parsed.scope),
-            eq(leaderboardEntries.metric, parsed.metric),
-            eq(leaderboardEntries.generatedAt, generatedAt),
-            isNull(leaderboardEntries.excludedAt),
-            isNull(users.hiddenAt),
-            isNotNull(users.username),
-          ),
-        )
-        .orderBy(leaderboardEntries.rank, desc(leaderboardEntries.score))
-        .limit(100)
-    : [];
-
-  return {
-    ...parsed,
-    entries: rows.map((row) => ({
-      rank: row.rank ?? 0,
-      username: row.username ?? 'unknown',
-      avatarUrl: row.avatarUrl,
-      publicValue: row.publicValue ?? '',
-    })),
-  };
+async function loadLeaderboard(params: Record<string, string | string[] | undefined>) {
+  const query = leaderboardQuerySchema.safeParse(params);
+  return readLeaderboard(query.success ? query.data : leaderboardQuerySchema.parse({}));
 }
 
 function leaderboardHref(range: string, metric: string, scope: string): string {
@@ -108,11 +42,12 @@ function metricLabel(metric: string, t: Awaited<ReturnType<typeof getTranslation
 
 export default async function LeaderboardPage({ searchParams }: LeaderboardPageProps) {
   const params = (await searchParams) ?? {};
-  const [leaderboard, t] = await Promise.all([
+  const [leaderboard, t, people, s] = await Promise.all([
     loadLeaderboard(params),
     getTranslations('leaderboard'),
+    loadLiveBuilderRows(),
+    getTranslations('studio'),
   ]);
-  const defaultLeaderboardUrl = '/api/leaderboard?range=30d&scope=all&metric=tokens';
 
   return (
     <main className="shell">
@@ -128,17 +63,37 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           <Link className="button primary" href="/onboarding">
             {t('joinArena')}
           </Link>
-          <a className="button secondary" href={defaultLeaderboardUrl}>
-            {t('openJson')}
-          </a>
         </div>
       </header>
 
+      {people.length ? (
+        <section className="discover stack">
+          <h2>{s('recent')}</h2>
+          <div className="people">
+            {people.map((person) => (
+              <Link key={person.username} href={`/u/${person.username}`}>
+                <span className={person.live ? 'status live' : 'status'}>
+                  <span className="dot" />
+                  {person.name}
+                </span>
+                <span className="help">{person.note || sourceName(person.source)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      <p className="help">
+        {t('updated')}{' '}
+        <time dateTime={leaderboard.generatedAt}>
+          {leaderboard.generatedAt.slice(0, 16).replace('T', ' ')} UTC
+        </time>
+      </p>
       <section className="table-shell" aria-label={t('tableLabel')}>
         <div className="table-toolbar">
           <div className="tabs">
             {['30d', '7d', '1d'].map((range) => (
               <Link
+                aria-current={leaderboard.range === range ? 'page' : undefined}
                 className={`tab ${leaderboard.range === range ? 'active' : ''}`}
                 href={leaderboardHref(range, leaderboard.metric, leaderboard.scope) as Route}
                 key={range}
@@ -146,8 +101,9 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                 {range.toUpperCase()}
               </Link>
             ))}
-            {['tokens', 'active_time', 'streak', 'time_saved'].map((metric) => (
+            {['tokens', 'active_time', 'streak'].map((metric) => (
               <Link
+                aria-current={leaderboard.metric === metric ? 'page' : undefined}
                 className={`tab ${leaderboard.metric === metric ? 'active' : ''}`}
                 href={leaderboardHref(leaderboard.range, metric, leaderboard.scope) as Route}
                 key={metric}
@@ -186,7 +142,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           <div className="empty-state">
             <h2>{t('emptyTitle')}</h2>
             <p>{t('emptyDescription')}</p>
-            <a className="button primary" href="/login/device">
+            <a className="button primary" href="/onboarding">
               {t('confirmCliDevice')}
             </a>
           </div>

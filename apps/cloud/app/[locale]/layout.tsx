@@ -1,5 +1,5 @@
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
-import { setRequestLocale } from 'next-intl/server';
+import { getMessages, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { routing } from '../../i18n/routing';
@@ -22,5 +22,10 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
 
   setRequestLocale(locale);
 
-  return <NextIntlClientProvider>{children}</NextIntlClientProvider>;
+  const { common, studio, deviceLogin } = await getMessages({ locale });
+  return (
+    <NextIntlClientProvider messages={{ common, studio, deviceLogin }}>
+      {children}
+    </NextIntlClientProvider>
+  );
 }

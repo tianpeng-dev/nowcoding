@@ -41,6 +41,8 @@ export function buildSmokeTargets(
 
   return [
     { path: '/', expectedStatus: 200, expectedContentType: 'text/html' },
+    { path: '/cards', expectedStatus: 200, expectedContentType: 'text/html' },
+    { path: '/cards/preview/classic', expectedStatus: 200, expectedContentType: 'image/svg+xml' },
     {
       path: '/leaderboard',
       expectedStatus: 200,
@@ -61,6 +63,12 @@ export function buildSmokeTargets(
       path: `/u/${encodedUsername}/card.svg`,
       expectedStatus: 200,
       expectedContentType: 'image/svg+xml',
+      ...optionalProfile,
+    },
+    {
+      path: `/u/${encodedUsername}/card.png`,
+      expectedStatus: 200,
+      expectedContentType: 'image/png',
       ...optionalProfile,
     },
     {
@@ -145,6 +153,37 @@ async function assertSmokeResponse({
   }
 
   assertContentType({ path, response, expectedContentType });
+  if (expectedContentType === 'image/svg+xml') {
+    const svg = await response.text();
+    if (
+      !svg.includes('<svg') ||
+      !svg.includes('href="https://github.com/tianpeng-dev/nowcoding"')
+    ) {
+      throw new Error(`${path} is missing the NowCoding repository link`);
+    }
+  }
+  if (expectedContentType === 'image/png') {
+    const png = Buffer.from(await response.arrayBuffer());
+    if (
+      png.length < 24 ||
+      png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+      png.readUInt32BE(16) !== 1200 ||
+      png.readUInt32BE(20) !== 630
+    ) {
+      throw new Error(`${path} expected a 1200 x 630 PNG`);
+    }
+  }
+  if (path.endsWith('/stats?period=7d')) {
+    const stats = await response.json();
+    if (
+      !Array.isArray(stats.sparkline) ||
+      stats.sparkline.length !== 7 ||
+      stats.sparkline.reduce((sum, day) => sum + BigInt(day.totalTokens), 0n) !==
+        BigInt(stats.totalTokens)
+    ) {
+      throw new Error(`${path} daily values do not match the seven-day total`);
+    }
+  }
   logger.log(`OK ${path}`);
 }
 

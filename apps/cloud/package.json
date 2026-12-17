@@ -2,14 +2,15 @@
   "name": "@nowcoding/cloud",
   "private": true,
   "scripts": {
-    "build": "next build --webpack",
-    "dev": "next dev",
+    "build": "node ../../packages/badge/prepare-fonts.mjs && next build --webpack",
+    "dev": "node ../../packages/badge/prepare-fonts.mjs && next dev",
     "test:i18n:routing": "vitest run tests/i18n-routing.test.mjs",
     "test:i18n": "vitest run tests/i18n-messages.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "next start"
   },
   "dependencies": {
+    "@nowcoding/badge": "workspace:*",
     "@nowcoding/cloud-core": "workspace:*",
     "@nowcoding/cloud-db": "workspace:*",
     "@nowcoding/core": "workspace:*",
@@ -19,6 +20,7 @@
     "postgres": "^3.4.9",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "@resvg/resvg-js": "2.6.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {

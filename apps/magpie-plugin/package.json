@@ -1,8 +1,18 @@
 {
   "name": "magpie-nowcoding",
-  "version": "0.1.0",
-  "description": "Local AI coding activity, device sync and public profile cards for Magpie.",
-  "keywords": ["magpie", "magpie-page", "magpie-plugin", "opencode-plugin", "nowcoding"],
+  "version": "0.2.0",
+  "description": "NowCoding · Preview AI coding activity locally and share a live GitHub profile card. 本机用量统计与编程名片。",
+  "keywords": [
+    "magpie",
+    "magpie-page",
+    "magpie-plugin",
+    "opencode-plugin",
+    "nowcoding",
+    "codex",
+    "claude-code",
+    "usage",
+    "github-readme"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tianpeng-dev/nowcoding.git",
@@ -37,6 +47,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@nowcoding/badge": "workspace:*",
     "@nowcoding/collector": "workspace:*",
     "@nowcoding/core": "workspace:*",
     "@nowcoding/parsers": "workspace:*",

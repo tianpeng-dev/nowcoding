@@ -10,13 +10,13 @@ production smoke pass.
 
 - Vercel project for the public `tianpeng-dev/nowcoding` repository.
   This must be a separate project from the public OSS `nowcoding` deployment.
-  Configure the project with Framework Preset `Next.js` and Root Directory
-  `apps/cloud`.
+  Deploy from the workspace root with the Next.js preset and `vercel.cloud.json`.
+  The root `vercel.json` belongs to the single-user web application.
 - Supabase project for Postgres. Auth and Edge Functions are reserved for later
   Cloud phases; the current auth flow exchanges GitHub OAuth directly through
   Next.js routes.
 - Cloudflare zone for `nowcoding.cc`.
-- Cron configuration for scheduled leaderboard jobs.
+- Optional cron for stored leaderboard snapshots. The public leaderboard reads current consent and eligible activity directly.
 
 ## Required Environment Variables
 
@@ -90,11 +90,9 @@ for the full staging and production gate sequence.
 1. Create the Supabase project and enable Postgres.
 2. Copy the Supabase transaction pooler connection string into `DATABASE_URL`.
 3. Configure the GitHub OAuth app callback listed above.
-4. Create the Vercel project from `tianpeng-dev/nowcoding` with Root
-   Directory `apps/cloud`. Enable access to workspace files outside the root directory.
+4. Link the Cloud project to a clean checkout of `tianpeng-dev/nowcoding` at the workspace root. Verify the linked project with `vercel project inspect` before deploying.
 5. Set all required environment variables in Vercel production.
-6. Configure Cron for `POST /api/jobs/leaderboard` with
-   `Authorization: Bearer ${CRON_SECRET}`.
+6. For historical snapshots, optionally schedule `GET /api/jobs/leaderboard` with `Authorization: Bearer ${CRON_SECRET}`. Manual POST jobs use the same secret.
 7. Add `nowcoding.cc` to the Vercel project domains.
 8. Configure the Cloudflare `nowcoding.cc` zone to point the apex domain at
    Vercel.
@@ -102,7 +100,21 @@ for the full staging and production gate sequence.
    traffic.
 10. Verify RLS remains enabled on Cloud tables before exposing production
     traffic.
-11. Deploy the Vercel production build.
+11. Build the Cloud deployment before promoting it. In a disposable release directory, copy `vercel.cloud.json` to `vercel.json` and keep the checked-out self-hosted project unchanged.
+
+```sh
+vercel deploy --prod --skip-domain
+NOWCODING_SMOKE_USERNAME=tianpeng-dev pnpm smoke:cloud "$DEPLOYMENT_URL"
+vercel promote "$DEPLOYMENT_URL"
+```
+
+Set `DEPLOYMENT_URL` to the URL printed by the first command. Use authenticated Vercel requests for protected deployments. Check the production domain again after promotion. The staged deployment and promotion commands follow the [Vercel CLI guide](https://vercel.com/docs/cli/deploy#skip-domain).
+
+### Profile publishing migration
+
+Apply `0007_profile_publishing.sql` before serving this version. It adds four columns to `users` and preserves existing accounts. Administrative moderation remains separate from an owner's decision to pause publishing. Apply migrations through the trusted server connection and keep database credentials out of build output. Older application versions do not honor the new pause control. Avoid rolling back to one after anyone has paused a profile.
+
+The Cloud build stages five font files under `apps/cloud/.card-fonts`. Its PNG route must trace the fonts and the platform-specific resvg package. Verify both the actual lettering and the 1200 × 630 dimensions in production. The smoke command also validates the repository link in SVGs and reconciles the seven daily totals.
 
 ## Supabase RLS
 

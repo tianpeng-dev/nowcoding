@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { MessageRecord } from '@nowcoding/core';
 import type { ParserContext, ParserResult } from './_base/base-parser';
 import { JsonlParser, type JsonlParserConfig } from './_base/jsonl-parser';
+import { startFile } from './_base/usage-file-cache';
 
 export class CodexParser extends JsonlParser {
   readonly source = 'codex';
@@ -26,6 +27,8 @@ export class CodexParser extends JsonlParser {
       if (cached && cached.mtime === stat.mtimeMs && cached.size === stat.size) continue;
       ctx.scannedFiles.push({ path: file, mtime: stat.mtimeMs, size: stat.size });
 
+      const complete = startFile(ctx, result, file, stat);
+      if (!complete) continue;
       let raw: string;
       try {
         raw = await fs.readFile(file, 'utf8');
@@ -36,6 +39,7 @@ export class CodexParser extends JsonlParser {
 
       let currentModel = 'codex';
       let currentSessionId: string | undefined;
+      let previousTotal: string | undefined;
       let currentProject = this.sanitizeProject(
         this.deriveProject(path.relative(root, file)),
         ctx.allowProject,
@@ -52,19 +56,40 @@ export class CodexParser extends JsonlParser {
         }
 
         if (isCodexSessionMeta(json)) {
+          if (json.payload.id !== currentSessionId) previousTotal = undefined;
           currentSessionId = json.payload.id;
           currentProject = this.sanitizeProject(projectFromCwd(json.payload.cwd), ctx.allowProject);
           continue;
         }
         if (isCodexTurnContext(json)) {
           currentModel = json.payload.model;
-          currentProject = this.sanitizeProject(projectFromCwd(json.payload.cwd), ctx.allowProject);
+          if (json.payload.cwd) {
+            currentProject = this.sanitizeProject(
+              projectFromCwd(json.payload.cwd),
+              ctx.allowProject,
+            );
+          }
           continue;
         }
 
+        if (!isCodexTokenCountEvent(json)) continue;
+        const total = json.payload.info.total_token_usage;
+        const fingerprint = isCodexUsage(total)
+          ? [
+              total.input_tokens,
+              total.output_tokens,
+              total.cached_input_tokens ?? 0,
+              total.reasoning_output_tokens ?? 0,
+            ].join(':')
+          : undefined;
+        if (fingerprint !== undefined && fingerprint === previousTotal) continue;
         const rec = this.toRecord(json, currentProject, currentModel, currentSessionId);
-        if (rec) result.records.push(rec);
+        if (rec) {
+          previousTotal = fingerprint;
+          result.records.push(rec);
+        }
       }
+      complete();
     }
 
     return result;
@@ -161,7 +186,7 @@ function isCodexTurnContext(line: unknown): line is CodexTurnContext {
     !!event.payload &&
     typeof event.payload === 'object' &&
     typeof event.payload.model === 'string' &&
-    typeof event.payload.cwd === 'string'
+    (event.payload.cwd === undefined || typeof event.payload.cwd === 'string')
   );
 }
 
@@ -198,6 +223,7 @@ interface CodexTokenCountEvent {
     type: 'token_count';
     info: {
       last_token_usage: CodexUsage;
+      total_token_usage?: CodexUsage;
     };
   };
 }
@@ -214,7 +240,7 @@ interface CodexTurnContext {
   type: 'turn_context';
   payload: {
     model: string;
-    cwd: string;
+    cwd?: string;
   };
 }
 

@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { REQUEST_LOCALE_HEADER, resolveAppLocale, routing } from './i18n/routing';
 
 const DEFAULT_LOCALIZED_PAGE_PATTERN =
-  /^\/(?:$|now\/?$|leaderboard\/?$|onboarding\/?$|usage\/?$|admin\/?$|account\/(?:settings|devices)\/?$|u\/[^/]+\/?$|login\/device\/?$)/;
+  /^\/(?:$|now\/?$|leaderboard\/?$|onboarding\/?$|usage\/?$|cards\/?$|admin\/?$|account\/(?:settings|devices)\/?$|u\/[^/]+\/?$|login\/device\/?$)/;
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

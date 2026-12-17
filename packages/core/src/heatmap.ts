@@ -18,20 +18,59 @@ export function heatmapLevel(tokens: number): HeatmapLevel {
   return 4;
 }
 
-export function toLocalDateKey(date: Date, timezone = 'UTC'): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const year = parts.find((part) => part.type === 'year')?.value;
-  const month = parts.find((part) => part.type === 'month')?.value;
-  const day = parts.find((part) => part.type === 'day')?.value;
-  if (!year || !month || !day) {
-    throw new RangeError(`Unable to format local date for timezone ${timezone}`);
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(timezone: string, hour: boolean) {
+  const key = timezone + (hour ? '/hour' : '/date');
+  let format = localFormatters.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      ...(hour
+        ? ({ hour: '2-digit', hourCycle: 'h23' } as const)
+        : ({ year: 'numeric', month: '2-digit', day: '2-digit' } as const)),
+    });
+    if (localFormatters.size >= 128) localFormatters.clear();
+    localFormatters.set(key, format);
   }
-  return `${year}-${month}-${day}`;
+  return format;
+}
+
+export function toLocalDateKey(date: Date, timezone = 'UTC'): string {
+  const parts = formatter(timezone, false).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function localHourOfDay(date: Date, timezone = 'UTC'): number {
+  return Number(formatter(timezone, true).format(date));
+}
+
+const DAY_MS = 86_400_000;
+
+// Shift calendar labels in UTC, never elapsed hours in the user's time zone.
+export function calendarDays(now: Date, count: number, timezone = 'UTC'): string[] {
+  if (!Number.isInteger(count) || count < 1 || count > 366)
+    throw new RangeError('Invalid day count');
+  const end = Date.parse(`${toLocalDateKey(now, timezone)}T00:00:00Z`);
+  return Array.from({ length: count }, (_, i) =>
+    new Date(end - (count - i - 1) * DAY_MS).toISOString().slice(0, 10),
+  );
+}
+
+export function calendarStart(now: Date, count: number, timezone = 'UTC'): Date {
+  const target = calendarDays(now, count, timezone)[0] as string;
+  const midnight = Date.parse(`${target}T00:00:00Z`);
+  if (timezone === 'UTC') return new Date(midnight);
+  // Find the first instant of the local date, also on DST transitions that skip midnight.
+  let low = midnight - DAY_MS;
+  let high = midnight + DAY_MS;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (toLocalDateKey(new Date(middle), timezone) < target) low = middle + 1;
+    else high = middle;
+  }
+  return new Date(low);
 }
 
 export function buildYearHeatmapCells(

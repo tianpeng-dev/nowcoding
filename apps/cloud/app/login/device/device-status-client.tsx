@@ -1,12 +1,10 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 const MAX_STATUS_ATTEMPTS = 20;
 const POLL_INTERVAL_MS = 1_500;
-const UNAVAILABLE_MESSAGE =
-  'Device details unavailable. Check your terminal or run nowcoding login again.';
-
 type DisplayState = 'checking' | 'ready' | 'unavailable';
 
 type CliDeviceStatus = {
@@ -24,37 +22,8 @@ type CliDeviceStatus = {
   arenaJoined: boolean;
 };
 
-function accountLabel(status: CliDeviceStatus | null) {
-  if (!status) {
-    return 'Pending: checking account session';
-  }
-
-  const username = status.account.username ? `@${status.account.username}` : 'Unknown account';
-
-  return status.account.displayName ? `${status.account.displayName} (${username})` : username;
-}
-
-function deviceLabel(status: CliDeviceStatus | null) {
-  if (!status) {
-    return 'Pending: waiting for device details';
-  }
-
-  return status.device.name || 'NowCoding CLI';
-}
-
-function tokenLabel(status: CliDeviceStatus | null, displayState: DisplayState) {
-  if (status?.device.claimed || status?.status === 'claimed') {
-    return 'Device token saved by the CLI';
-  }
-
-  if (displayState === 'checking') {
-    return 'Pending: waiting for the CLI to save its device token';
-  }
-
-  return UNAVAILABLE_MESSAGE;
-}
-
 export default function DeviceStatusClient() {
+  const t = useTranslations('deviceLogin');
   const [status, setStatus] = useState<CliDeviceStatus | null>(null);
   const [displayState, setDisplayState] = useState<DisplayState>('checking');
 
@@ -113,22 +82,26 @@ export default function DeviceStatusClient() {
   }, []);
 
   return (
-    <section className="device-summary" aria-label="Device confirmation status">
-      {displayState === 'unavailable' ? (
-        <p className="notice device-unavailable">{UNAVAILABLE_MESSAGE}</p>
+    <section aria-label={t('connection')} className="device-summary">
+      {status ? (
+        <dl>
+          <div className="fact">
+            <dt>{t('account')}</dt>
+            <dd>@{status.account.username}</dd>
+          </div>
+          <div className="fact">
+            <dt>{t('device')}</dt>
+            <dd>{status.device.name || 'NowCoding'}</dd>
+          </div>
+        </dl>
       ) : null}
-      <div>
-        <span className="summary-label">Account</span>
-        <span>{accountLabel(status)}</span>
-      </div>
-      <div>
-        <span className="summary-label">Device</span>
-        <span>{deviceLabel(status)}</span>
-      </div>
-      <div>
-        <span className="summary-label">Token status</span>
-        <span>{tokenLabel(status, displayState)}</span>
-      </div>
+      <output className="help">
+        {displayState === 'ready'
+          ? t('claimed')
+          : displayState === 'checking'
+            ? t('checking')
+            : t('unavailable')}
+      </output>
     </section>
   );
 }

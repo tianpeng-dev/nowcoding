@@ -53,6 +53,7 @@ describe('fetchServerSettings', () => {
       showLive: false,
     });
     expect(fetchMock).toHaveBeenCalledWith('https://example.com/api/usage/settings', {
+      signal: expect.any(AbortSignal),
       headers: { Authorization: 'Bearer nc_live_testtoken' },
     });
   });
