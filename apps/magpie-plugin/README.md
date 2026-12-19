@@ -18,8 +18,12 @@ magpie plugin add npm:magpie-nowcoding
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter magpie-nowcoding build
+pnpm --filter ./apps/magpie-plugin build
 magpie plugin add ./apps/magpie-plugin
 ```
 
 需要 Magpie 0.1.4079 或更高版本。本机服务默认监听 `127.0.0.1:37481`，可在插件选项中修改端口。设备授权和同步记录与 NowCoding CLI 共用。工具选择保存在 `~/.nowcoding/magpie.json`。仅同步选中的来源，提示词、回复和代码留在本机。暂停公开不会自动停止其他设备的本地采集或同步。
+
+## Magpie 发现机制
+
+Magpie 按 GitHub 仓库的 `magpie-plugin` 主题收录插件，从根目录的 `package.json` 读取包名和页面类型。根包保持私有，名称与 npm 上的 `magpie-nowcoding` 一致，版本和可运行入口由 npm 包提供。只从 `apps/magpie-plugin` 构建和发布插件，保留 `repository.url` 指向本仓库。CLI 仍使用 `nowcoding`。

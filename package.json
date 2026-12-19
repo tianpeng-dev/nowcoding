@@ -1,8 +1,15 @@
 {
-  "name": "nowcoding",
+  "name": "magpie-nowcoding",
   "private": true,
   "version": "0.0.0",
   "description": "Show the world you're vibe coding — public AI coding activity broadcaster.",
+  "keywords": ["magpie", "magpie-plugin", "magpie-page"],
+  "magpie": {
+    "name": "NowCoding",
+    "page": {
+      "file": "apps/magpie-plugin/page/index.html"
+    }
+  },
   "license": "MIT",
   "homepage": "https://github.com/tianpeng-dev/nowcoding#readme",
   "repository": {
